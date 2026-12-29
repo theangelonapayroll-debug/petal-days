@@ -7,7 +7,7 @@ import {
   Mood,
   formatDisplayDate
 } from '../types';
-import { Flower } from './Flower';
+import { Flower } from './Flower.tsx';
 
 interface TodayScreenProps {
   dateKey: string;
@@ -64,7 +64,6 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
         setStatusMsg('');
       }
     } catch {
-      // Fallback to browser file input when running on web preview
       fileInputRef.current?.click();
     }
   };
