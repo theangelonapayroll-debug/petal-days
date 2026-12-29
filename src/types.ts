@@ -21,12 +21,53 @@ export interface Mood {
   isDefault?: boolean;
 }
 
+export interface PlacedSticker {
+  id: string;
+  emoji: string;
+  x: number; // percentage 0-100
+  y: number; // percentage 0-100
+  rotation: number; // degrees
+}
+
+export interface PolaroidFrame {
+  id: string;
+  name: string;
+  bg: string;
+  border: string;
+  textColor: string;
+  hasTape?: boolean;
+}
+
+export const POLAROID_FRAMES: PolaroidFrame[] = [
+  { id: 'classic', name: 'Classic', bg: '#fffdf9', border: '#ece6dc', textColor: '#4b433b' },
+  { id: 'sage', name: 'Sage', bg: '#f2f7f2', border: '#d4e4d4', textColor: '#2f4b32' },
+  { id: 'blush', name: 'Blush', bg: '#fff4f6', border: '#f4d3da', textColor: '#6d3544' },
+  { id: 'film', name: 'Film', bg: '#262320', border: '#181614', textColor: '#f6e7c8' },
+  { id: 'linen', name: 'Linen', bg: '#fbf6ec', border: '#e8dcc7', textColor: '#5c4932', hasTape: true }
+];
+
+export const STICKERS = [
+  { id: 'sparkle', emoji: '✨', label: 'Sparkle' },
+  { id: 'daisy', emoji: '🌼', label: 'Daisy' },
+  { id: 'tulip', emoji: '🌷', label: 'Tulip' },
+  { id: 'leaf', emoji: '🌿', label: 'Leaf' },
+  { id: 'sun', emoji: '☀️', label: 'Sun' },
+  { id: 'tea', emoji: '🍵', label: 'Tea' },
+  { id: 'heart', emoji: '🤍', label: 'Heart' },
+  { id: 'butterfly', emoji: '🦋', label: 'Butterfly' },
+  { id: 'ribbon', emoji: '🎀', label: 'Ribbon' },
+  { id: 'cloud', emoji: '☁️', label: 'Cloud' },
+  { id: 'moon', emoji: '🌙', label: 'Moon' }
+];
+
 export interface DiaryEntry {
   date: string; // YYYY-MM-DD
   photoPath: string; // base64 data URL (fallback/web) or compressed private file ref
   caption: string;
   moodId: string | null; // null -> default white daisy
   starred?: boolean;
+  frameId?: string;
+  stickers?: PlacedSticker[];
   createdAt: number;
   updatedAt: number;
 }
