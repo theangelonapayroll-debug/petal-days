@@ -1,0 +1,307 @@
+:root {
+  --bg: #fbe3e4;
+  --card: #fffaf5;
+  --plum: #7a4a78;
+  --plum-soft: #966494;
+  --text: #4a3b30;
+  --text-soft: #756154;
+  --soil: #7c5238;
+  --soil-light: #9e7152;
+  --stem: #5e8c54;
+  --sky-lilac: #e8d8ec;
+  --sky-peach: #f6dfd4;
+  --font-hand: 'Trebuchet MS', 'Comic Sans MS', cursive, sans-serif;
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  min-height: 100vh;
+}
+
+.app-shell {
+  max-width: 440px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 20px 18px 104px;
+  display: flex;
+  flex-direction: column;
+}
+
+.heading {
+  font-family: var(--font-hand);
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.subtitle {
+  margin: 4px 0 18px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.today-stage {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.polaroid {
+  flex: 1;
+  background: var(--card);
+  border-radius: 6px;
+  padding: 12px 12px 14px;
+  box-shadow: 0 10px 24px rgba(74, 59, 48, 0.12);
+  transform: rotate(-1.5deg);
+}
+
+.photo-slot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background: #f9e8e9;
+  border: 2px dashed #b98da8;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  padding: 12px;
+}
+
+.photo-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-placeholder-text {
+  font-family: var(--font-hand);
+  font-size: 18px;
+  color: var(--text);
+}
+
+.photo-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.btn-pill {
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--plum);
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(122, 74, 120, 0.25);
+}
+
+.btn-pill.soft {
+  background: #f3dce6;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.caption-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: var(--font-hand);
+  font-size: 16px;
+  color: var(--text);
+  margin-top: 10px;
+  outline: none;
+}
+
+.caption-input::placeholder {
+  color: #9e8a7d;
+}
+
+.plant-pot {
+  width: 96px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 4px;
+}
+
+.soil-mound {
+  width: 88px;
+  height: 22px;
+  background: linear-gradient(180deg, var(--soil-light), var(--soil));
+  border-radius: 44px 44px 10px 10px;
+  box-shadow: 0 4px 10px rgba(74, 59, 48, 0.18);
+  position: relative;
+  z-index: 2;
+}
+
+.mood-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.mood-card {
+  background: var(--card);
+  border: 2px solid transparent;
+  border-radius: 16px;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(74, 59, 48, 0.06);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.mood-card.selected {
+  border-color: var(--plum);
+  transform: translateY(-2px);
+}
+
+.mood-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.save-bar {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-save {
+  flex: 1;
+  background: var(--plum);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 13px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(122, 74, 120, 0.28);
+}
+
+.btn-save:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.bottom-nav {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 36px);
+  max-width: 404px;
+  background: var(--card);
+  border-radius: 999px;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  box-shadow: 0 10px 26px rgba(74, 59, 48, 0.14);
+  z-index: 20;
+}
+
+.nav-btn {
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  padding: 11px 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nav-btn.active {
+  background: var(--plum);
+  color: #fff;
+}
+
+/* Flower animations */
+@keyframes stemGrow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes bloomOpen {
+  0% {
+    transform: scale(0.1) rotate(-14deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08) rotate(3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes gentleSway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+.stem-animate {
+  transform-origin: bottom center;
+  animation: stemGrow 0.55s ease-out forwards;
+}
+
+.bloom-animate {
+  transform-origin: center;
+  animation: bloomOpen 0.55s ease-out 0.35s both;
+}
+
+.sway-animate {
+  transform-origin: bottom center;
+  animation: gentleSway 4.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stem-animate,
+  .bloom-animate,
+  .sway-animate {
+    animation: none !important;
+  }
+}
