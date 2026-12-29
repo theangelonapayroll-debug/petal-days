@@ -305,3 +305,103 @@ body {
     animation: none !important;
   }
 }
+/* Garden screen */
+.garden-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.garden-arrows {
+  display: flex;
+  gap: 6px;
+}
+
+.arrow-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: none;
+  background: var(--card);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(74, 59, 48, 0.1);
+}
+
+.garden-beds {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.flower-bed {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--sky-lilac) 0%, var(--sky-peach) 72%);
+  box-shadow: 0 6px 16px rgba(74, 59, 48, 0.08);
+}
+
+.bed-sky {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  align-items: end;
+  padding: 16px 8px 0;
+  min-height: 92px;
+}
+
+.bed-soil {
+  height: 28px;
+  margin-top: -18px;
+  background: linear-gradient(180deg, var(--soil-light), var(--soil));
+}
+
+.bed-spot {
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: pointer;
+  position: relative;
+}
+
+.bed-spot.empty {
+  cursor: default;
+}
+
+.bed-spot.future {
+  opacity: 0.55;
+}
+
+.bed-flower-wrap {
+  margin-bottom: -10px;
+  display: flex;
+  justify-content: center;
+}
+
+.mini-mound {
+  width: 24px;
+  height: 9px;
+  border-radius: 12px 12px 3px 3px;
+  background: linear-gradient(180deg, #b88b6d, #8d6145);
+  margin-bottom: 10px;
+}
+
+.spot-day {
+  position: relative;
+  z-index: 3;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fffaf5;
+  padding: 2px 0 4px;
+  text-shadow: 0 1px 2px rgba(74, 59, 48, 0.45);
+}
