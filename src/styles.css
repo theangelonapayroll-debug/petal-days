@@ -523,3 +523,145 @@ body {
   font-weight: 600;
   text-transform: capitalize;
 }
+/* Recap screen */
+.recap-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.recap-pill {
+  border: none;
+  border-radius: 999px;
+  padding: 9px 6px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(74, 59, 48, 0.08);
+}
+
+.recap-pill.active {
+  background: var(--plum);
+  color: #fff;
+}
+
+.mini-gardens-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.mini-garden-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.mini-garden-card {
+  width: 100%;
+  aspect-ratio: 1 / 0.88;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #cfb6e6 0%, #f3c4cd 46%, #a67d61 46%, #885d40 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 6px 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(74, 59, 48, 0.1);
+}
+
+.mini-garden-flowers {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+}
+
+.mini-garden-stem {
+  margin: 0 -4px;
+}
+
+.mini-empty-soil {
+  width: 24px;
+  height: 8px;
+  border-radius: 10px 10px 2px 2px;
+  background: rgba(74, 59, 48, 0.28);
+  margin-bottom: 6px;
+}
+
+.mini-garden-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.recap-flower-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recap-flower-btn {
+  border: none;
+  background: #f9eef0;
+  border-radius: 12px;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.mood-count-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mood-count-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f9eef0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.starred-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.starred-thumb {
+  border: none;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+
+.starred-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.btn-save-image {
+  width: 100%;
+  border: none;
+  border-radius: 999px;
+  padding: 14px 18px;
+  background: #f5bcc8;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(74, 59, 48, 0.1);
+}
