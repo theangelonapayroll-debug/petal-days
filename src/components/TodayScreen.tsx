@@ -5,6 +5,9 @@ import {
   DEFAULT_DAISY_MOOD,
   DiaryEntry,
   Mood,
+  POLAROID_FRAMES,
+  PlacedSticker,
+  STICKERS,
   formatDisplayDate
 } from '../types';
 import { Flower } from './Flower.tsx';
@@ -19,6 +22,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
   const [photo, setPhoto] = useState<string>('');
   const [caption, setCaption] = useState<string>('');
   const [selectedMoodId, setSelectedMoodId] = useState<string | null>(null);
+  const [frameId, setFrameId] = useState<string>('classic');
+  const [stickers, setStickers] = useState<PlacedSticker[]>([]);
   const [existing, setExisting] = useState<DiaryEntry | null>(null);
   const [saving, setSaving] = useState(false);
   const [bloomKey, setBloomKey] = useState(0);
@@ -28,6 +33,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
   const visibleMoods = moods.filter((m) => !m.hidden);
   const activeMood =
     moods.find((m) => m.id === selectedMoodId) ?? DEFAULT_DAISY_MOOD;
+  const activeFrame =
+    POLAROID_FRAMES.find((f) => f.id === frameId) ?? POLAROID_FRAMES[0];
 
   useEffect(() => {
     let active = true;
@@ -38,11 +45,15 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
         setPhoto(entry.photoPath);
         setCaption(entry.caption);
         setSelectedMoodId(entry.moodId);
+        setFrameId(entry.frameId ?? 'classic');
+        setStickers(entry.stickers ?? []);
       } else {
         setExisting(null);
         setPhoto('');
         setCaption('');
         setSelectedMoodId(null);
+        setFrameId('classic');
+        setStickers([]);
       }
       setStatusMsg('');
     });
@@ -82,6 +93,21 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
     reader.readAsDataURL(file);
   };
 
+  const addSticker = (emoji: string) => {
+    const next: PlacedSticker = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      emoji,
+      x: 18 + Math.random() * 64,
+      y: 18 + Math.random() * 64,
+      rotation: Math.floor(Math.random() * 32) - 16
+    };
+    setStickers((prev) => [...prev, next]);
+  };
+
+  const removeSticker = (id: string) => {
+    setStickers((prev) => prev.filter((s) => s.id !== id));
+  };
+
   const handleSave = async () => {
     if (!photo) {
       setStatusMsg('Add a photo first to plant today’s flower.');
@@ -95,6 +121,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
       caption: caption.trim(),
       moodId: selectedMoodId,
       starred: existing?.starred ?? false,
+      frameId,
+      stickers,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now
     };
@@ -113,6 +141,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
     setPhoto('');
     setCaption('');
     setSelectedMoodId(null);
+    setFrameId('classic');
+    setStickers([]);
     setStatusMsg('Entry removed.');
     onSaved();
   };
@@ -123,10 +153,62 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
       <p className="subtitle">Pick a mood to plant its flower</p>
 
       <div className="today-stage">
-        <div className="polaroid">
-          <div className="photo-slot">
+        <div
+          className="polaroid"
+          style={{
+            position: 'relative',
+            backgroundColor: activeFrame.bg,
+            border: `1px solid ${activeFrame.border}`,
+            transition: 'background-color 0.2s, border-color 0.2s'
+          }}
+        >
+          {activeFrame.hasTape && (
+            <div
+              style={{
+                position: 'absolute',
+                top: -10,
+                left: '50%',
+                transform: 'translateX(-50%) rotate(-2deg)',
+                width: 64,
+                height: 18,
+                backgroundColor: 'rgba(232, 200, 130, 0.72)',
+                borderRadius: 2,
+                boxShadow: '0 1px 3px rgba(0,0,0,0.12)',
+                pointerEvents: 'none',
+                zIndex: 3
+              }}
+            />
+          )}
+
+          <div className="photo-slot" style={{ position: 'relative' }}>
             {photo ? (
-              <img src={photo} alt="Today's memory" />
+              <>
+                <img src={photo} alt="Today's memory" />
+                {stickers.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => removeSticker(s.id)}
+                    title="Tap to remove"
+                    style={{
+                      position: 'absolute',
+                      left: `${s.x}%`,
+                      top: `${s.y}%`,
+                      transform: `translate(-50%, -50%) rotate(${s.rotation}deg)`,
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      fontSize: 28,
+                      lineHeight: 1,
+                      cursor: 'pointer',
+                      filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.2))',
+                      zIndex: 2
+                    }}
+                  >
+                    {s.emoji}
+                  </button>
+                ))}
+              </>
             ) : (
               <>
                 <div className="photo-placeholder-text">Add today’s photo</div>
@@ -175,6 +257,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
             placeholder="write a little something..."
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
+            style={{ color: activeFrame.textColor }}
           />
           <input
             ref={fileInputRef}
@@ -200,6 +283,87 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
           <div className="soil-mound" />
         </div>
       </div>
+
+      {/* Frames & Stickers Picker */}
+      {photo && (
+        <div
+          style={{
+            marginTop: 14,
+            padding: '10px 12px',
+            borderRadius: 14,
+            backgroundColor: 'rgba(255,253,249,0.8)',
+            border: '1px solid #ece6dc'
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              overflowX: 'auto',
+              paddingBottom: 8
+            }}
+          >
+            <span style={{ fontSize: 12, color: '#7a7065', marginRight: 2 }}>
+              Frame:
+            </span>
+            {POLAROID_FRAMES.map((frame) => {
+              const active = frame.id === frameId;
+              return (
+                <button
+                  key={frame.id}
+                  type="button"
+                  onClick={() => setFrameId(frame.id)}
+                  className={`btn-pill ${active ? '' : 'soft'}`}
+                  style={{ fontSize: 12, padding: '4px 10px', flexShrink: 0 }}
+                >
+                  {frame.name}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 6
+            }}
+          >
+            <span style={{ fontSize: 12, color: '#7a7065', marginRight: 2 }}>
+              Stickers:
+            </span>
+            {STICKERS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => addSticker(s.emoji)}
+                title={`Add ${s.label}`}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: '50%',
+                  border: '1px solid #e5ddd0',
+                  backgroundColor: '#fff',
+                  fontSize: 16,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {s.emoji}
+              </button>
+            ))}
+          </div>
+          {stickers.length > 0 && (
+            <p style={{ fontSize: 11, color: '#8f8478', margin: '6px 0 0' }}>
+              Tap a sticker on the photo to remove it.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="mood-grid">
         {visibleMoods.map((mood) => {
