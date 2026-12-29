@@ -3,10 +3,11 @@ import { getMoods } from './db';
 import { Mood, formatDateKey } from './types';
 import { TodayScreen } from './components/TodayScreen';
 import { GardenScreen } from './components/GardenScreen';
+import { MemoriesScreen } from './components/MemoriesScreen';
 import { RecapScreen } from './components/RecapScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 
-type Tab = 'today' | 'garden' | 'recap' | 'settings';
+type Tab = 'today' | 'garden' | 'memories' | 'recap' | 'settings';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('today');
@@ -44,6 +45,17 @@ export default function App() {
         />
       )}
 
+      {tab === 'memories' && (
+        <MemoriesScreen
+          moods={moods}
+          refreshTick={refreshTick}
+          onSelectDate={(selected) => {
+            setDateKey(selected);
+            setTab('today');
+          }}
+        />
+      )}
+
       {tab === 'recap' && (
         <RecapScreen
           moods={moods}
@@ -62,7 +74,7 @@ export default function App() {
       <nav
         className="bottom-nav"
         aria-label="Main navigation"
-        style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}
+        style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}
       >
         <button
           type="button"
@@ -80,6 +92,13 @@ export default function App() {
           onClick={() => setTab('garden')}
         >
           Garden
+        </button>
+        <button
+          type="button"
+          className={`nav-btn ${tab === 'memories' ? 'active' : ''}`}
+          onClick={() => setTab('memories')}
+        >
+          Memories
         </button>
         <button
           type="button"
