@@ -3,6 +3,7 @@ import { getMoods } from './db';
 import { Mood, formatDateKey } from './types';
 import { TodayScreen } from './components/TodayScreen';
 import { GardenScreen } from './components/GardenScreen';
+import { RecapScreen } from './components/RecapScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 
 type Tab = 'today' | 'garden' | 'recap' | 'settings';
@@ -44,10 +45,14 @@ export default function App() {
       )}
 
       {tab === 'recap' && (
-        <section>
-          <h1 className="heading">Your year in bloom</h1>
-          <p className="subtitle">Recaps, Memories, and Backup are coming up next.</p>
-        </section>
+        <RecapScreen
+          moods={moods}
+          refreshTick={refreshTick}
+          onSelectDate={(selected) => {
+            setDateKey(selected);
+            setTab('today');
+          }}
+        />
       )}
 
       {tab === 'settings' && (
