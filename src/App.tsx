@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { getMoods } from './db';
 import { Mood, formatDateKey } from './types';
 import { TodayScreen } from './components/TodayScreen';
+import { GardenScreen } from './components/GardenScreen';
 
 type Tab = 'today' | 'garden' | 'recap';
 
@@ -31,10 +32,14 @@ export default function App() {
       )}
 
       {tab === 'garden' && (
-        <section>
-          <h1 className="heading">Garden</h1>
-          <p className="subtitle">Monthly flower beds coming in the next step! ({refreshTick} saves this session)</p>
-        </section>
+        <GardenScreen
+          moods={moods}
+          refreshTick={refreshTick}
+          onSelectDate={(selected) => {
+            setDateKey(selected);
+            setTab('today');
+          }}
+        />
       )}
 
       {tab === 'recap' && (
