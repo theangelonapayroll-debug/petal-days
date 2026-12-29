@@ -3,8 +3,9 @@ import { getMoods } from './db';
 import { Mood, formatDateKey } from './types';
 import { TodayScreen } from './components/TodayScreen';
 import { GardenScreen } from './components/GardenScreen';
+import { SettingsScreen } from './components/SettingsScreen';
 
-type Tab = 'today' | 'garden' | 'recap';
+type Tab = 'today' | 'garden' | 'recap' | 'settings';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('today');
@@ -45,11 +46,19 @@ export default function App() {
       {tab === 'recap' && (
         <section>
           <h1 className="heading">Your year in bloom</h1>
-          <p className="subtitle">Recaps, Memories, and Settings are coming up next.</p>
+          <p className="subtitle">Recaps, Memories, and Backup are coming up next.</p>
         </section>
       )}
 
-      <nav className="bottom-nav" aria-label="Main navigation">
+      {tab === 'settings' && (
+        <SettingsScreen moods={moods} onMoodsChanged={loadMoods} />
+      )}
+
+      <nav
+        className="bottom-nav"
+        aria-label="Main navigation"
+        style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}
+      >
         <button
           type="button"
           className={`nav-btn ${tab === 'today' ? 'active' : ''}`}
@@ -73,6 +82,13 @@ export default function App() {
           onClick={() => setTab('recap')}
         >
           Recap
+        </button>
+        <button
+          type="button"
+          className={`nav-btn ${tab === 'settings' ? 'active' : ''}`}
+          onClick={() => setTab('settings')}
+        >
+          Settings
         </button>
       </nav>
     </div>
