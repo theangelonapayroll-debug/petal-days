@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { getMoods } from './db';
 import { Mood, formatDateKey } from './types';
 import { TodayScreen } from './components/TodayScreen';
@@ -9,11 +10,16 @@ import { SettingsScreen } from './components/SettingsScreen';
 
 type Tab = 'today' | 'garden' | 'memories' | 'recap' | 'settings';
 
+const APK_RELEASE_URL =
+  'https://github.com/theangelonapayroll-debug/petal-days/releases/latest';
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('today');
   const [dateKey, setDateKey] = useState<string>(formatDateKey(new Date()));
   const [moods, setMoods] = useState<Mood[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  const isWeb = !Capacitor.isNativePlatform();
 
   const loadMoods = useCallback(async () => {
     const list = await getMoods();
@@ -26,10 +32,46 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {isWeb && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '8px 12px',
+            marginBottom: 12,
+            borderRadius: 12,
+            backgroundColor: 'rgba(255, 250, 245, 0.92)',
+            border: '1px solid #ece6dc'
+          }}
+        >
+          <span style={{ fontSize: 12, color: '#5c4d42' }}>
+            Want Petal Days offline on your phone?
+          </span>
+          <a
+            href={APK_RELEASE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-pill"
+            style={{
+              fontSize: 12,
+              padding: '5px 12px',
+              textDecoration: 'none',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
+            }}
+          >
+            Download APK
+          </a>
+        </div>
+      )}
+
       {tab === 'today' && (
         <TodayScreen
           dateKey={dateKey}
           moods={moods}
+          onDateChange={setDateKey}
           onSaved={() => setRefreshTick((t) => t + 1)}
         />
       )}
