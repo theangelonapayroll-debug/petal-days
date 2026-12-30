@@ -17,47 +17,40 @@ interface GardenScreenProps {
 // Exact coordinate-mapped slots inside the heart, tailored per month length
 // so there are NEVER any leftover marks, holes, or dashed boxes.
 const getHeartLayout = (daysInMonth: number): Array<{ row: number; col: number }> => {
-  // Base heart matrix layout
-  // r0:   . 1 1 . 1 1 .
-  // r1:   1 1 1 1 1 1 1
-  // r2:   1 1 1 1 1 1 1
-  // r3:   1 1 1 1 1 1 1
-  // r4:   . 1 1 1 1 1 .
-  // r5:   . . 1 1 1 . .
-  // r6:   . . . 1 . . .
-  const fullHeartSlots = [
+  // Base rows 0-3 = 25 slots:
+  // r0:   . 1 1 . 1 1 .  (4)
+  // r1:   1 1 1 1 1 1 1  (7)
+  // r2:   1 1 1 1 1 1 1  (7)
+  // r3:   1 1 1 1 1 1 1  (7)
+  const topRows = [
     { row: 0, col: 1 }, { row: 0, col: 2 }, { row: 0, col: 4 }, { row: 0, col: 5 },
     { row: 1, col: 0 }, { row: 1, col: 1 }, { row: 1, col: 2 }, { row: 1, col: 3 }, { row: 1, col: 4 }, { row: 1, col: 5 }, { row: 1, col: 6 },
     { row: 2, col: 0 }, { row: 2, col: 1 }, { row: 2, col: 2 }, { row: 2, col: 3 }, { row: 2, col: 4 }, { row: 2, col: 5 }, { row: 2, col: 6 },
-    { row: 3, col: 0 }, { row: 3, col: 1 }, { row: 3, col: 2 }, { row: 3, col: 3 }, { row: 3, col: 4 }, { row: 3, col: 5 }, { row: 3, col: 6 },
-    { row: 4, col: 1 }, { row: 4, col: 2 }, { row: 4, col: 3 }, { row: 4, col: 4 }, { row: 4, col: 5 },
-    { row: 5, col: 2 }, { row: 5, col: 3 }, { row: 5, col: 4 },
-    { row: 6, col: 3 }
+    { row: 3, col: 0 }, { row: 3, col: 1 }, { row: 3, col: 2 }, { row: 3, col: 3 }, { row: 3, col: 4 }, { row: 3, col: 5 }, { row: 3, col: 6 }
   ];
 
   if (daysInMonth === 31) {
-    // 31 slots: drop r5 center-left/right to keep perfect 31-slot pointed heart
+    // 25 + 5 (row 4) + 1 (row 5 tip) = 31
     return [
-      ...fullHeartSlots.slice(0, 25), // rows 0 to 3 plus first 4 of row 4
-      { row: 4, col: 5 },
-      { row: 5, col: 3 }, // single centered row 5
-      { row: 6, col: 3 }  // pointed tip
-    ].slice(0, 31);
+      ...topRows,
+      { row: 4, col: 1 }, { row: 4, col: 2 }, { row: 4, col: 3 }, { row: 4, col: 4 }, { row: 4, col: 5 },
+      { row: 5, col: 3 }
+    ];
   }
 
   if (daysInMonth === 30) {
-    // 30 slots: rows 0-3 (25) + row 4 (4) + row 5 (1 tip)
+    // 25 + 4 (row 4) + 1 (row 5 tip) = 30
     return [
-      ...fullHeartSlots.slice(0, 25),
+      ...topRows,
       { row: 4, col: 1 }, { row: 4, col: 2 }, { row: 4, col: 4 }, { row: 4, col: 5 },
       { row: 5, col: 3 }
     ];
   }
 
   if (daysInMonth === 29) {
-    // 29 slots: rows 0-3 (25) + row 4 (3) + row 5 (1 tip)
+    // 25 + 3 (row 4) + 1 (row 5 tip) = 29
     return [
-      ...fullHeartSlots.slice(0, 25),
+      ...topRows,
       { row: 4, col: 2 }, { row: 4, col: 3 }, { row: 4, col: 4 },
       { row: 5, col: 3 }
     ];
@@ -199,7 +192,7 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
           width: '100%',
           aspectRatio: '9 / 16',
           borderRadius: 22,
-          backgroundImage: 'url("./courtyard-bg.png")',
+          backgroundImage: `url("${import.meta.env.BASE_URL}courtyard-bg.png")`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           boxShadow:
@@ -212,17 +205,17 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
         <div
           style={{
             position: 'absolute',
-            top: '35.5%', // Centered right on the heart soil bed in the artwork
+            top: '35.5%',
             left: '50%',
             transform: 'translateX(-50%)',
             width: '92%',
             display: 'grid',
-            gridTemplateRows: 'repeat(7, 1fr)',
+            gridTemplateRows: 'repeat(6, 1fr)',
             gap: '1.2%',
-            aspectRatio: '7 / 6.8'
+            aspectRatio: '7 / 5.8'
           }}
         >
-          {Array.from({ length: 7 }).map((_, r) => {
+          {Array.from({ length: 6 }).map((_, r) => {
             const rowPlots = heartPlots.filter((p) => p.row === r);
             return (
               <div
