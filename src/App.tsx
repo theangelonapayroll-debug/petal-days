@@ -8,13 +8,16 @@ import { MemoriesScreen } from './components/MemoriesScreen';
 import { RecapScreen } from './components/RecapScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 
-type Tab = 'today' | 'garden' | 'memories' | 'recap' | 'settings';
+type Tab = 'today' | 'garden' | 'memories' | 'settings';
+type MemoriesView = 'timeline' | 'scrapbook';
 
 const APK_RELEASE_URL =
   'https://github.com/theangelonapayroll-debug/petal-days/releases/latest';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('today');
+  const [prevTab, setPrevTab] = useState<Exclude<Tab, 'settings'>>('today');
+  const [memoriesView, setMemoriesView] = useState<MemoriesView>('timeline');
   const [dateKey, setDateKey] = useState<string>(formatDateKey(new Date()));
   const [moods, setMoods] = useState<Mood[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -29,6 +32,15 @@ export default function App() {
   useEffect(() => {
     loadMoods();
   }, [loadMoods]);
+
+  const openSettings = () => {
+    if (tab !== 'settings') {
+      setPrevTab(tab);
+      setTab('settings');
+    } else {
+      setTab(prevTab);
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -67,6 +79,57 @@ export default function App() {
         </div>
       )}
 
+      {/* Top bar with Settings gear icon */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 6
+        }}
+      >
+        {tab === 'settings' ? (
+          <button
+            type="button"
+            onClick={() => setTab(prevTab)}
+            className="btn-pill"
+            style={{
+              fontSize: 13,
+              padding: '5px 12px',
+              cursor: 'pointer'
+            }}
+          >
+            ← Back
+          </button>
+        ) : (
+          <span />
+        )}
+
+        <button
+          type="button"
+          onClick={openSettings}
+          aria-label={tab === 'settings' ? 'Close settings' : 'Open settings'}
+          title="Settings"
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: '50%',
+            border: '1px solid #e6dfd3',
+            backgroundColor:
+              tab === 'settings' ? '#f2e6d8' : 'rgba(255, 250, 245, 0.92)',
+            color: '#4a3b30',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 18,
+            cursor: 'pointer',
+            boxShadow: '0 2px 6px rgba(74, 59, 48, 0.08)'
+          }}
+        >
+          ⚙️
+        </button>
+      </div>
+
       {tab === 'today' && (
         <TodayScreen
           dateKey={dateKey}
@@ -88,25 +151,92 @@ export default function App() {
       )}
 
       {tab === 'memories' && (
-        <MemoriesScreen
-          moods={moods}
-          refreshTick={refreshTick}
-          onSelectDate={(selected) => {
-            setDateKey(selected);
-            setTab('today');
-          }}
-        />
-      )}
+        <div>
+          {/* Timeline | Scrapbook segmented toggle */}
+          <div
+            role="tablist"
+            aria-label="Memories view"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 4,
+              padding: 4,
+              marginBottom: 14,
+              borderRadius: 999,
+              backgroundColor: 'rgba(232, 223, 210, 0.7)',
+              border: '1px solid #e2d8ca'
+            }}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={memoriesView === 'timeline'}
+              onClick={() => setMemoriesView('timeline')}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '7px 12px',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+                backgroundColor:
+                  memoriesView === 'timeline' ? '#fffaf5' : 'transparent',
+                color: memoriesView === 'timeline' ? '#4a3b30' : '#7a6a5c',
+                boxShadow:
+                  memoriesView === 'timeline'
+                    ? '0 2px 6px rgba(74, 59, 48, 0.1)'
+                    : 'none',
+                transition: 'background-color 150ms ease, color 150ms ease'
+              }}
+            >
+              Timeline
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={memoriesView === 'scrapbook'}
+              onClick={() => setMemoriesView('scrapbook')}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '7px 12px',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+                backgroundColor:
+                  memoriesView === 'scrapbook' ? '#fffaf5' : 'transparent',
+                color: memoriesView === 'scrapbook' ? '#4a3b30' : '#7a6a5c',
+                boxShadow:
+                  memoriesView === 'scrapbook'
+                    ? '0 2px 6px rgba(74, 59, 48, 0.1)'
+                    : 'none',
+                transition: 'background-color 150ms ease, color 150ms ease'
+              }}
+            >
+              Scrapbook
+            </button>
+          </div>
 
-      {tab === 'recap' && (
-        <RecapScreen
-          moods={moods}
-          refreshTick={refreshTick}
-          onSelectDate={(selected) => {
-            setDateKey(selected);
-            setTab('today');
-          }}
-        />
+          {memoriesView === 'timeline' ? (
+            <MemoriesScreen
+              moods={moods}
+              refreshTick={refreshTick}
+              onSelectDate={(selected) => {
+                setDateKey(selected);
+                setTab('today');
+              }}
+            />
+          ) : (
+            <RecapScreen
+              moods={moods}
+              refreshTick={refreshTick}
+              onSelectDate={(selected) => {
+                setDateKey(selected);
+                setTab('today');
+              }}
+            />
+          )}
+        </div>
       )}
 
       {tab === 'settings' && (
@@ -116,7 +246,7 @@ export default function App() {
       <nav
         className="bottom-nav"
         aria-label="Main navigation"
-        style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}
+        style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}
       >
         <button
           type="button"
@@ -141,20 +271,6 @@ export default function App() {
           onClick={() => setTab('memories')}
         >
           Memories
-        </button>
-        <button
-          type="button"
-          className={`nav-btn ${tab === 'recap' ? 'active' : ''}`}
-          onClick={() => setTab('recap')}
-        >
-          Recap
-        </button>
-        <button
-          type="button"
-          className={`nav-btn ${tab === 'settings' ? 'active' : ''}`}
-          onClick={() => setTab('settings')}
-        >
-          Settings
         </button>
       </nav>
     </div>
