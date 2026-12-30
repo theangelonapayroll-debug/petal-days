@@ -91,7 +91,7 @@ export default function App() {
 
       {tab === 'memories' && (
         <div>
-          {/* Timeline | Scrapbook toggle + Settings gear icon (Memories tab only) */}
+          {/* Scrapbook | Timeline toggle + Settings gear icon (Memories tab only) */}
           <div
             style={{
               display: 'flex',
@@ -136,7 +136,7 @@ export default function App() {
                   transition: 'background-color 150ms ease, color 150ms ease'
                 }}
               >
-                Timeline
+                Scrapbook
               </button>
               <button
                 type="button"
@@ -160,7 +160,7 @@ export default function App() {
                   transition: 'background-color 150ms ease, color 150ms ease'
                 }}
               >
-                Scrapbook
+                Timeline
               </button>
             </div>
 
