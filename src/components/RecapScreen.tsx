@@ -587,113 +587,138 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
           </div>
         </div>
       ) : range === 'year' ? (
-        <div style={scrapbookCardStyle}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'baseline',
-              justifyContent: 'space-between',
-              padding: '0 4px 8px',
-              borderBottom: '1px solid #ece5d9',
-              marginBottom: 10
-            }}
-          >
-            <span
-              style={{
-                fontFamily: 'Georgia, serif',
-                fontStyle: 'italic',
-                fontSize: 22,
-                color: '#4a3b30',
-                letterSpacing: 1
-              }}
-            >
-              {currentYear}
-            </span>
-            <span
-              style={{
-                fontFamily: 'Georgia, serif',
-                fontSize: 12,
-                color: '#8f8172'
-              }}
-            >
-              {filteredEntries.length} stamps
-            </span>
-          </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 14 }}>
+          {MONTH_LABELS.map((label, monthIdx) => {
+            const firstDay = new Date(currentYear, monthIdx, 1).getDay();
+            const daysInMonth = new Date(currentYear, monthIdx + 1, 0).getDate();
+            const cells: ({ dayNum: number; dateKey: string; entry?: DiaryEntry } | null)[] = [];
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: 10
-            }}
-          >
-            {MONTH_LABELS.map((label, idx) => {
-              const list = monthEntries[idx];
-              return (
+            for (let i = 0; i < firstDay; i++) {
+              cells.push(null);
+            }
+            for (let day = 1; day <= daysInMonth; day++) {
+              const key = `${currentYear}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+              cells.push({
+                dayNum: day,
+                dateKey: key,
+                entry: entryMap.get(key)
+              });
+            }
+
+            const count = monthEntries[monthIdx].length;
+
+            return (
+              <div key={label} style={{ ...scrapbookCardStyle, marginBottom: 0 }}>
                 <div
-                  key={label}
                   style={{
-                    border: '1px solid #efe9de',
-                    borderRadius: 6,
-                    padding: '6px 6px 8px',
-                    backgroundColor: 'rgba(255, 253, 248, 0.7)'
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                    padding: '0 4px 8px',
+                    borderBottom: '1px solid #ece5d9',
+                    marginBottom: 6
                   }}
                 >
-                  <div
+                  <span
                     style={{
-                      display: 'flex',
-                      alignItems: 'baseline',
-                      justifyContent: 'space-between',
-                      marginBottom: 6
+                      fontFamily: 'Georgia, serif',
+                      fontStyle: 'italic',
+                      fontSize: 22,
+                      color: '#4a3b30',
+                      letterSpacing: 1
                     }}
                   >
-                    <span
+                    {String(monthIdx + 1).padStart(2, '0')}
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: 'Georgia, serif',
+                      fontSize: 12,
+                      color: '#8f8172'
+                    }}
+                  >
+                    {label} {currentYear} · {count} {count === 1 ? 'stamp' : 'stamps'}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, 1fr)',
+                    textAlign: 'center',
+                    marginBottom: 4
+                  }}
+                >
+                  {WEEKDAY_LABELS.map((d) => (
+                    <div
+                      key={d}
                       style={{
                         fontFamily: 'Georgia, serif',
                         fontStyle: 'italic',
-                        fontSize: 11,
-                        color: '#4a3b30'
+                        fontSize: 10,
+                        color: '#8f8172',
+                        padding: '2px 0'
                       }}
                     >
-                      {label}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: 'Georgia, serif',
-                        fontSize: 9,
-                        color: '#9e9081'
-                      }}
-                    >
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                  </div>
+                      {d}
+                    </div>
+                  ))}
+                </div>
 
-                  {list.length > 0 ? (
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(3, 1fr)',
-                        gap: 3
-                      }}
-                    >
-                      {list.slice(0, 6).map((entry) => {
-                        const mood =
-                          moods.find((m) => m.id === entry.moodId) ?? DEFAULT_DAISY_MOOD;
-                        return (
-                          <button
-                            key={entry.date}
-                            type="button"
-                            onClick={() => onSelectDate(entry.date)}
-                            title={entry.caption || entry.date}
-                            style={{
-                              ...stampFrameStyle,
-                              padding: 1.5,
-                              cursor: 'pointer'
-                            }}
-                          >
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, 1fr)',
+                    borderTop: '1px solid #efe9de',
+                    borderLeft: '1px solid #efe9de'
+                  }}
+                >
+                  {cells.map((cell, idx) => {
+                    if (!cell) {
+                      return (
+                        <div
+                          key={`empty-${monthIdx}-${idx}`}
+                          style={{
+                            aspectRatio: '1 / 1.08',
+                            borderRight: '1px solid #efe9de',
+                            borderBottom: '1px solid #efe9de',
+                            backgroundColor: 'rgba(245, 240, 232, 0.35)'
+                          }}
+                        />
+                      );
+                    }
+
+                    const entry = cell.entry;
+                    const mood = entry
+                      ? moods.find((m) => m.id === entry.moodId) ?? DEFAULT_DAISY_MOOD
+                      : null;
+
+                    return (
+                      <button
+                        key={cell.dateKey}
+                        type="button"
+                        onClick={() => onSelectDate(cell.dateKey)}
+                        title={entry?.caption || cell.dateKey}
+                        style={{
+                          aspectRatio: '1 / 1.08',
+                          border: 'none',
+                          borderRight: '1px solid #efe9de',
+                          borderBottom: '1px solid #efe9de',
+                          background: 'transparent',
+                          padding: 3,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'flex-start',
+                          position: 'relative'
+                        }}
+                      >
+                        {entry ? (
+                          <div style={stampFrameStyle}>
                             <img
                               src={entry.photoPath}
-                              alt={entry.caption || entry.date}
+                              alt={entry.caption || cell.dateKey}
                               style={{
                                 width: '100%',
                                 height: '100%',
@@ -701,43 +726,42 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
                                 display: 'block'
                               }}
                             />
-                            <span
-                              style={{
-                                position: 'absolute',
-                                right: 1,
-                                bottom: 1,
-                                width: 6,
-                                height: 6,
-                                borderRadius: '50%',
-                                backgroundColor: mood.color,
-                                border: '1px solid #fffdf8'
-                              }}
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div
-                      style={{
-                        aspectRatio: '3 / 2',
-                        border: '1px dashed #dfd7c9',
-                        borderRadius: 2,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontFamily: 'Georgia, serif',
-                        fontSize: 9,
-                        color: '#c0b5a6'
-                      }}
-                    >
-                      ·
-                    </div>
-                  )}
+                            {mood && (
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  right: 1,
+                                  bottom: 1,
+                                  width: 10,
+                                  height: 10,
+                                  borderRadius: '50%',
+                                  backgroundColor: mood.color,
+                                  border: '1.5px solid #fffdf8',
+                                  boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
+                                }}
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <span
+                            style={{
+                              fontFamily: 'Georgia, serif',
+                              fontSize: 10,
+                              color: '#b0a596',
+                              alignSelf: 'flex-start',
+                              padding: '1px 2px'
+                            }}
+                          >
+                            {cell.dayNum}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div style={scrapbookCardStyle}>
