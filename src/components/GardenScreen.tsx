@@ -217,14 +217,14 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
         <div
           style={{
             position: 'absolute',
-            top: '39%',
+            top: '44%',
             left: '50%',
             transform: 'translateX(-50%)',
-            width: '78%',
+            width: '70%',
             display: 'grid',
             gridTemplateRows: 'repeat(6, 1fr)',
             gap: '1.2%',
-            aspectRatio: '7 / 6'
+            aspectRatio: '7 / 6.2'
           }}
         >
           {Array.from({ length: 6 }).map((_, r) => {
