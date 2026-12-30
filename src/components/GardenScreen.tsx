@@ -192,15 +192,27 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
           width: '100%',
           aspectRatio: '9 / 16',
           borderRadius: 22,
-          backgroundImage: `url("${import.meta.env.BASE_URL}courtyard-bg.png")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
+          backgroundColor: '#f6e8ea',
           boxShadow:
             'inset 0 2px 10px rgba(74, 59, 48, 0.14), 0 8px 22px rgba(74, 59, 48, 0.14)',
           border: '3px solid #d9cbb8',
           overflow: 'hidden'
         }}
       >
+        <img
+          src={`${import.meta.env.BASE_URL}courtyard-bg.webp`}
+          alt="Garden courtyard"
+          loading="eager"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            pointerEvents: 'none'
+          }}
+        />
+
         {/* Interactive Pointed Heart Grid Overlay */}
         <div
           style={{
