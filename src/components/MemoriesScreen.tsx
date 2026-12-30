@@ -48,6 +48,11 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
     });
   };
 
+  const getDaysInMonth = (ym: string) => {
+    const [y, m] = ym.split('-').map(Number);
+    return new Date(y, m, 0).getDate();
+  };
+
   const getMood = (moodId: string | null) =>
     moods.find((m) => m.id === moodId) ?? DEFAULT_DAISY_MOOD;
 
@@ -209,79 +214,147 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
 
       {view === 'bouquet' && entries.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 12 }}>
-          {groupedByMonth.map(([monthKey, monthEntries]) => (
-            <div
-              key={monthKey}
-              style={{
-                backgroundColor: '#fffdf9',
-                border: '1px solid #ece6dc',
-                borderRadius: 16,
-                padding: 16,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'baseline',
-                  marginBottom: 12
-                }}
-              >
-                <strong style={{ fontSize: 16, color: '#3f3831' }}>
-                  {formatMonth(monthKey)}
-                </strong>
-                <span style={{ fontSize: 12, color: '#8f8478' }}>
-                  {monthEntries.length} stems
-                </span>
-              </div>
+          {groupedByMonth.map(([monthKey, monthEntries]) => {
+            const totalDays = getDaysInMonth(monthKey);
+            const entryByDay = new Map<number, DiaryEntry>();
+            monthEntries.forEach((e) => {
+              const dayNum = Number(e.date.slice(8, 10));
+              entryByDay.set(dayNum, e);
+            });
 
+            const allDays = Array.from({ length: totalDays }, (_, i) => i + 1);
+
+            return (
               <div
+                key={monthKey}
                 style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'center',
-                  alignItems: 'flex-end',
-                  gap: 10,
-                  padding: '12px 8px',
-                  borderRadius: 12,
-                  backgroundColor: '#faf5ec'
+                  backgroundColor: '#fffdf9',
+                  border: '1px solid #ece6dc',
+                  borderRadius: 16,
+                  padding: 16,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
                 }}
               >
-                {monthEntries.map((entry) => {
-                  const mood = getMood(entry.moodId);
-                  return (
-                    <button
-                      key={entry.date}
-                      type="button"
-                      onClick={() => onSelectDate(entry.date)}
-                      title={`${entry.date} — ${mood.name}`}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        padding: 0
-                      }}
-                    >
-                      <Flower
-                        type={mood.flower}
-                        color={mood.color}
-                        size={38}
-                        withStem
-                        stemHeight={42}
-                      />
-                      <span style={{ fontSize: 10, color: '#9a9085', marginTop: 2 }}>
-                        {entry.date.slice(8)}
-                      </span>
-                    </button>
-                  );
-                })}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                    marginBottom: 12
+                  }}
+                >
+                  <strong style={{ fontSize: 16, color: '#3f3831' }}>
+                    {formatMonth(monthKey)}
+                  </strong>
+                  <span style={{ fontSize: 12, color: '#8f8478' }}>
+                    {monthEntries.length} / {totalDays} flowers
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(38px, 1fr))',
+                    gap: 8,
+                    justifyItems: 'center',
+                    alignItems: 'end',
+                    padding: '14px 10px',
+                    borderRadius: 12,
+                    backgroundColor: '#faf5ec'
+                  }}
+                >
+                  {allDays.map((day) => {
+                    const entry = entryByDay.get(day);
+                    const dateKey = `${monthKey}-${String(day).padStart(2, '0')}`;
+
+                    if (entry) {
+                      const mood = getMood(entry.moodId);
+                      return (
+                        <button
+                          key={dateKey}
+                          type="button"
+                          onClick={() => onSelectDate(dateKey)}
+                          title={`${dateKey} — ${mood.name}`}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            padding: 0
+                          }}
+                        >
+                          <Flower
+                            type={mood.flower}
+                            color={mood.color}
+                            size={30}
+                            withStem
+                            stemHeight={26}
+                          />
+                          <span style={{ fontSize: 9, color: '#6e645a', marginTop: 2 }}>
+                            {day}
+                          </span>
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <button
+                        key={dateKey}
+                        type="button"
+                        onClick={() => onSelectDate(dateKey)}
+                        title={`${dateKey} — empty`}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'flex-end',
+                          padding: 0,
+                          opacity: 0.45
+                        }}
+                      >
+                        <div
+                          style={{
+                            height: 56,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'flex-end'
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: 10,
+                              height: 10,
+                              borderRadius: '50%',
+                              border: '1.5px dashed #b9ae9e',
+                              backgroundColor: 'rgba(185, 174, 158, 0.12)'
+                            }}
+                          />
+                          <span
+                            style={{
+                              width: 2,
+                              height: 18,
+                              backgroundColor: '#cfc5b6',
+                              borderRadius: 1,
+                              marginTop: 2
+                            }}
+                          />
+                        </div>
+                        <span style={{ fontSize: 9, color: '#a89f93', marginTop: 2 }}>
+                          {day}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>
