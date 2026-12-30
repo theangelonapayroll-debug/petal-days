@@ -28,12 +28,11 @@ interface BouquetSpot {
  */
 const getBouquetSpots = (totalDays: number): BouquetSpot[] => {
   const spots: BouquetSpot[] = [];
-  // 4 layered arcs from back-top to front-bottom so every flower is visible & tappable
   const rings = [
-    { count: Math.ceil(totalDays * 0.28), radiusX: 39, radiusY: 36, startDeg: -158, endDeg: -22, yBase: 55, z: 1 },
-    { count: Math.ceil(totalDays * 0.28), radiusX: 30, radiusY: 28, startDeg: -152, endDeg: -28, yBase: 56, z: 2 },
-    { count: Math.ceil(totalDays * 0.24), radiusX: 20, radiusY: 20, startDeg: -145, endDeg: -35, yBase: 58, z: 3 },
-    { count: totalDays, radiusX: 11, radiusY: 11, startDeg: -135, endDeg: -45, yBase: 57, z: 4 }
+    { count: Math.ceil(totalDays * 0.28), radiusX: 38, radiusY: 35, startDeg: -158, endDeg: -22, yBase: 55, z: 2 },
+    { count: Math.ceil(totalDays * 0.28), radiusX: 29, radiusY: 27, startDeg: -152, endDeg: -28, yBase: 56, z: 3 },
+    { count: Math.ceil(totalDays * 0.24), radiusX: 19, radiusY: 19, startDeg: -145, endDeg: -35, yBase: 57, z: 4 },
+    { count: totalDays, radiusX: 10, radiusY: 10, startDeg: -135, endDeg: -45, yBase: 56, z: 5 }
   ];
 
   let placed = 0;
@@ -48,8 +47,7 @@ const getBouquetSpots = (totalDays: number): BouquetSpot[] => {
       const rad = (deg * Math.PI) / 180;
       const x = 50 + Math.cos(rad) * ring.radiusX;
       const y = ring.yBase + Math.sin(rad) * ring.radiusY;
-      // Tilt slightly outward like stems fanned in a real hand-tied bouquet
-      const angle = ((deg + 90) / 68) * 32;
+      const angle = ((deg + 90) / 68) * 30;
       spots.push({ x, y, angle, z: ring.z });
       placed++;
     }
@@ -302,7 +300,7 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
                     {formatMonth(monthKey)}
                   </strong>
                   <span style={{ fontSize: 12, color: '#8f8478' }}>
-                    {monthEntries.length} / {totalDays} blooming
+                    {monthEntries.length} / {totalDays} flowers blooming
                   </span>
                 </div>
 
@@ -311,89 +309,109 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
                   style={{
                     position: 'relative',
                     width: '100%',
-                    aspectRatio: '1 / 1.05',
+                    aspectRatio: '1 / 1.06',
                     backgroundColor: '#faf5ec',
                     borderRadius: 14,
                     overflow: 'hidden'
                   }}
                 >
-                  {/* Stems SVG radiating from tied knot (50, 77) to every flower/bud */}
+                  {/* Foliage, stems, kraft wrap, and twine bow */}
                   <svg
-                    viewBox="0 0 100 105"
+                    viewBox="0 0 100 106"
                     style={{
                       position: 'absolute',
                       inset: 0,
                       width: '100%',
                       height: '100%',
                       pointerEvents: 'none',
-                      zIndex: 0
+                      zIndex: 1
                     }}
                   >
+                    {/* Soft background greenery leaves */}
+                    <g fill="#8ea87c" opacity="0.5">
+                      <ellipse cx="22" cy="40" rx="8" ry="3.2" transform="rotate(-38 22 40)" />
+                      <ellipse cx="78" cy="40" rx="8" ry="3.2" transform="rotate(38 78 40)" />
+                      <ellipse cx="32" cy="24" rx="7" ry="2.8" transform="rotate(-62 32 24)" />
+                      <ellipse cx="68" cy="24" rx="7" ry="2.8" transform="rotate(62 68 24)" />
+                      <ellipse cx="18" cy="54" rx="7" ry="2.8" transform="rotate(-20 18 54)" />
+                      <ellipse cx="82" cy="54" rx="7" ry="2.8" transform="rotate(20 82 54)" />
+                    </g>
+
+                    {/* Stems radiating from tied knot (50, 77) */}
                     {spots.map((spot, idx) => {
                       const day = idx + 1;
                       const isFilled = entryByDay.has(day);
-                      const targetY = spot.y * 1.05;
+                      const targetY = spot.y * 1.06;
                       const ctrlX = (50 + spot.x) / 2;
                       const ctrlY = (78 + targetY) / 2 + 4;
                       return (
                         <path
                           key={`stem-${day}`}
-                          d={`M 50 96 Q 50 82, 50 76 Q ${ctrlX} ${ctrlY}, ${spot.x} ${targetY}`}
+                          d={`M 50 97 Q 50 83, 50 77 Q ${ctrlX} ${ctrlY}, ${spot.x} ${targetY}`}
                           fill="none"
-                          stroke={isFilled ? '#5e8c54' : '#b7c2aa'}
-                          strokeWidth={isFilled ? 1.1 : 0.7}
+                          stroke={isFilled ? '#5e8c54' : '#aebfa0'}
+                          strokeWidth={isFilled ? 1.15 : 0.75}
                           strokeLinecap="round"
-                          opacity={isFilled ? 0.9 : 0.55}
+                          opacity={isFilled ? 0.92 : 0.6}
                         />
                       );
                     })}
 
-                    {/* Exposed bottom stem ends peeking below paper wrap */}
-                    <path d="M 46 86 L 44 98" stroke="#4f7846" strokeWidth="1.5" strokeLinecap="round" />
-                    <path d="M 48 86 L 47 99" stroke="#5e8c54" strokeWidth="1.5" strokeLinecap="round" />
-                    <path d="M 50 86 L 50 100" stroke="#486e40" strokeWidth="1.6" strokeLinecap="round" />
-                    <path d="M 52 86 L 53 99" stroke="#5e8c54" strokeWidth="1.5" strokeLinecap="round" />
-                    <path d="M 54 86 L 56 98" stroke="#4f7846" strokeWidth="1.5" strokeLinecap="round" />
-
-                    {/* Kraft paper wrap */}
+                    {/* Back kraft-paper layer */}
                     <path
-                      d="M 30 57 L 42 88 L 58 88 L 70 57 L 50 64 Z"
-                      fill="#d8b993"
+                      d="M 27 56 L 41 88 L 59 88 L 73 56 L 50 63 Z"
+                      fill="#c8a67e"
+                      stroke="#a3825c"
+                      strokeWidth="0.7"
+                      strokeLinejoin="round"
+                    />
+
+                    {/* Exposed bottom stem ends peeking below wrap */}
+                    <path d="M 45 87 L 43 99" stroke="#4f7846" strokeWidth="1.4" strokeLinecap="round" />
+                    <path d="M 47.5 87 L 46.5 100" stroke="#5e8c54" strokeWidth="1.5" strokeLinecap="round" />
+                    <path d="M 50 87 L 50 101" stroke="#486e40" strokeWidth="1.6" strokeLinecap="round" />
+                    <path d="M 52.5 87 L 53.5 100" stroke="#5e8c54" strokeWidth="1.5" strokeLinecap="round" />
+                    <path d="M 55 87 L 57 99" stroke="#4f7846" strokeWidth="1.4" strokeLinecap="round" />
+
+                    {/* Front folded kraft-paper wrap */}
+                    <path
+                      d="M 31 59 L 43 88 L 57 88 L 69 59 L 50 67 Z"
+                      fill="#dfbe97"
                       stroke="#b5926b"
                       strokeWidth="0.8"
                       strokeLinejoin="round"
                     />
                     <path
-                      d="M 35 61 L 46 88 L 54 88 L 65 61 L 50 66 Z"
-                      fill="#e5caa7"
-                      opacity="0.7"
+                      d="M 36 63 L 47 88 L 53 88 L 64 63 L 50 68.5 Z"
+                      fill="#ebd1b2"
+                      opacity="0.75"
                     />
 
-                    {/* Twine ribbon & bow */}
+                    {/* Twine tie & bow */}
                     <path
-                      d="M 40.5 76 Q 50 79.5 59.5 76"
+                      d="M 40.5 76.5 Q 50 80 59.5 76.5"
                       fill="none"
                       stroke="#9c734e"
-                      strokeWidth="2.1"
+                      strokeWidth="2.2"
                       strokeLinecap="round"
                     />
                     <path
-                      d="M 50 77.5 C 43 72, 38 76, 44 80 C 46 81, 48 79, 50 77.5 Z"
+                      d="M 50 78 C 42.5 72.5, 37.5 76.5, 43.5 80.5 C 45.8 81.5, 48 79.5, 50 78 Z"
                       fill="none"
                       stroke="#9c734e"
-                      strokeWidth="1.5"
+                      strokeWidth="1.6"
                     />
                     <path
-                      d="M 50 77.5 C 57 72, 62 76, 56 80 C 54 81, 52 79, 50 77.5 Z"
+                      d="M 50 78 C 57.5 72.5, 62.5 76.5, 56.5 80.5 C 54.2 81.5, 52 79.5, 50 78 Z"
                       fill="none"
                       stroke="#9c734e"
-                      strokeWidth="1.5"
+                      strokeWidth="1.6"
                     />
-                    <path d="M 49.5 78.5 L 46 86" fill="none" stroke="#9c734e" strokeWidth="1.3" strokeLinecap="round" />
-                    <path d="M 50.5 78.5 L 54 86" fill="none" stroke="#9c734e" strokeWidth="1.3" strokeLinecap="round" />
+                    <path d="M 49.5 79 L 45.5 86.5" fill="none" stroke="#9c734e" strokeWidth="1.3" strokeLinecap="round" />
+                    <path d="M 50.5 79 L 54.5 86.5" fill="none" stroke="#9c734e" strokeWidth="1.3" strokeLinecap="round" />
                   </svg>
 
-                  {/* Flowers & Buds positioned in the canopy */}
+                  {/* Flowers & Buds (no date badges) */}
                   {spots.map((spot, idx) => {
                     const day = idx + 1;
                     const dateKey = `${monthKey}-${String(day).padStart(2, '0')}`;
@@ -425,7 +443,7 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
                           <Flower
                             type={mood.flower}
                             color={mood.color}
-                            size={30}
+                            size={32}
                             withStem={false}
                             sway
                           />
@@ -438,33 +456,10 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
                               backgroundColor: '#b7c7a5',
                               border: '1.5px solid #7f946c',
                               display: 'inline-block',
-                              opacity: 0.85
+                              opacity: 0.9
                             }}
                           />
                         )}
-                        <span
-                          style={{
-                            position: 'absolute',
-                            bottom: -4,
-                            right: -4,
-                            minWidth: 14,
-                            height: 14,
-                            padding: '0 2px',
-                            borderRadius: 999,
-                            backgroundColor: entry ? '#fffdf8' : '#f2eadc',
-                            border: '1px solid #cbbca6',
-                            fontSize: 8,
-                            fontWeight: 700,
-                            color: entry ? '#4a3b30' : '#8f8478',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            lineHeight: 1,
-                            transform: `rotate(${-spot.angle}deg)`
-                          }}
-                        >
-                          {day}
-                        </span>
                       </button>
                     );
                   })}
@@ -487,7 +482,7 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
                       fontFamily: 'Georgia, serif',
                       lineHeight: 1.25,
                       pointerEvents: 'none',
-                      zIndex: 6
+                      zIndex: 7
                     }}
                   >
                     <div>{formatShortMonth(monthKey)}</div>
