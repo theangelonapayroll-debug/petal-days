@@ -220,7 +220,7 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
             top: '39%',
             left: '50%',
             transform: 'translateX(-50%)',
-            width: '80%',
+            width: '78%',
             display: 'grid',
             gridTemplateRows: 'repeat(6, 1fr)',
             gap: '1.2%',
