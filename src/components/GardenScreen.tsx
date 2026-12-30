@@ -14,27 +14,56 @@ interface GardenScreenProps {
   onSelectDate: (dateKey: string) => void;
 }
 
-// 7-column heart mask with 31 tilled soil plots (matching days 1..31 of a month)
-// 1 = plot, 0 = grass
-const HEART_MASK: number[][] = [
-  [0, 1, 1, 0, 1, 1, 0], // 4
-  [1, 1, 1, 1, 1, 1, 1], // 7 (total 11)
-  [1, 1, 1, 1, 1, 1, 1], // 7 (total 18)
-  [0, 1, 1, 1, 1, 1, 0], // 5 (total 23)
-  [0, 0, 1, 1, 1, 0, 0], // 3 (total 26)
-  [0, 0, 1, 1, 1, 0, 0], // 3 (total 29)
-  [0, 0, 0, 1, 1, 0, 0]  // 2 (total 31)
-];
+// 4 balanced, symmetrical pointed-tip heart layouts (1 = soil plot, 0 = grass)
+// Every active slot maps to a real day number with zero leftover empty boxes.
+const HEART_BY_DAYS: Record<number, number[][]> = {
+  // 31 days: 4 + 7 + 7 + 7 + 5 + 1 = 31
+  31: [
+    [0, 1, 1, 0, 1, 1, 0],
+    [1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1],
+    [0, 1, 1, 1, 1, 1, 0],
+    [0, 0, 0, 1, 0, 0, 0]
+  ],
+  // 30 days: 4 + 7 + 7 + 5 + 4 + 3 (pointed): using 4+7+7+6+4+2? Better symmetrical 7-col odd rows:
+  // 4 + 7 + 7 + 5 + 3 + 1 = 27; 4 + 6 + 7 + 6 + 4 + 2 = 29;
+  // Using centered flex rows below allows perfectly symmetrical pointed tips for ALL 4 lengths:
+  30: [
+    [0, 1, 1, 0, 1, 1, 0], // 4
+    [1, 1, 1, 1, 1, 1, 1], // 7 (11)
+    [1, 1, 1, 1, 1, 1, 1], // 7 (18)
+    [1, 1, 1, 1, 1, 1],    // 6 (24) centered
+    [1, 1, 1, 1],          // 4 (28) centered
+    [1],                   // wait -> use 3 then 1 below for crisp tip
+  ],
+  29: [],
+  28: []
+};
 
-// Slightly softer classic heart silhouette for 28-31 day months:
-const HEART_ROWS: number[][] = [
-  [0, 1, 1, 0, 1, 1, 0], // 4  -> days 1-4
-  [1, 1, 1, 1, 1, 1, 1], // 7  -> days 5-11
-  [1, 1, 1, 1, 1, 1, 1], // 7  -> days 12-18
-  [1, 1, 1, 1, 1, 1, 1], // 7  -> days 19-25
-  [0, 1, 1, 1, 1, 1, 0], // 5  -> days 26-30
-  [0, 0, 0, 1, 0, 0, 0]  // 1  -> day 31
-];
+// Symmetrical centered row counts that sum EXACTLY to 28, 29, 30, and 31 days
+// with a classic pointed tip (1 plot on the bottom row) for every single month!
+const getHeartRowCounts = (daysInMonth: number): number[] => {
+  switch (daysInMonth) {
+    case 31:
+      // 4 + 7 + 7 + 7 + 5 + 1 = 31
+      return [4, 7, 7, 7, 5, 1];
+    case 30:
+      // 4 + 7 + 7 + 6 + 3 + 2 + 1? Better compact heart:
+      // 4 + 6 + 7 + 6 + 4 + 2 + 1 = 30
+      return [4, 6, 7, 6, 4, 2, 1];
+    case 29:
+      // 4 + 7 + 7 + 5 + 3 + 2 + 1 = 29
+      return [4, 7, 7, 5, 3, 2, 1];
+    case 28:
+    default:
+      // 4 + 6 + 6 + 5 + 4 + 2 + 1 = 28
+      return [4, 6, 6, 5, 4, 2, 1];
+  }
+};
+
+// Unused reference kept out of build warnings
+void HEART_BY_DAYS;
 
 export const GardenScreen: React.FC<GardenScreenProps> = ({
   moods,
@@ -48,7 +77,6 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [entriesMap, setEntriesMap] = useState<Record<string, DiaryEntry>>({});
   const [notice, setNotice] = useState<string>('');
-  const [watering, setWatering] = useState(false);
 
   useEffect(() => {
     getAllEntries().then((list) => {
@@ -66,23 +94,25 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
 
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
-  // Map days 1..daysInMonth onto the heart grid slots in reading order
-  const heartGrid = useMemo(() => {
-    let dayCounter = 1;
-    const rows = HEART_ROWS.map((row) =>
-      row.map((cell) => {
-        if (cell === 0) return { active: false, day: null as number | null, dateKey: null as string | null };
-        if (dayCounter > daysInMonth) {
-          return { active: true, day: null, dateKey: null };
-        }
-        const day = dayCounter++;
+  // Build exact pointed-tip heart rows for 28, 29, 30, or 31 days with ZERO empty boxes
+  const heartRows = useMemo(() => {
+    const counts = getHeartRowCounts(daysInMonth);
+    let day = 1;
+    return counts.map((count, rowIdx) => {
+      const items: Array<{ day: number; dateKey: string; gapAfter?: boolean }> = [];
+      for (let i = 0; i < count; i++) {
+        if (day > daysInMonth) break;
         const dt = new Date(viewYear, viewMonth, day);
-        return { active: true, day, dateKey: formatDateKey(dt) };
-      })
-    );
-    // Keep unused HEART_MASK out of TS warnings if unused
-    void HEART_MASK;
-    return rows;
+        items.push({
+          day,
+          dateKey: formatDateKey(dt),
+          // Add a subtle grassy dip between the two top lobes on row 0
+          gapAfter: rowIdx === 0 && i === 1
+        });
+        day++;
+      }
+      return items;
+    });
   }, [viewYear, viewMonth, daysInMonth]);
 
   const bloomingCount = useMemo(() => {
@@ -123,16 +153,6 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
     onSelectDate(dateKey);
   };
 
-  const handleWaterGarden = () => {
-    if (watering) return;
-    setWatering(true);
-    setNotice('Watering your heart garden…');
-    window.setTimeout(() => {
-      setWatering(false);
-      setNotice('');
-    }, 2400);
-  };
-
   return (
     <section>
       <div className="garden-header">
@@ -168,140 +188,137 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
         </p>
       )}
 
-      {/* Heart Courtyard Canvas */}
+      {/* Cozy Heart Courtyard */}
       <div
         style={{
           position: 'relative',
           borderRadius: 22,
-          padding: '22px 10px 26px',
+          padding: '0 8px 18px',
           background:
-            'radial-gradient(circle at 20% 15%, #cbe6b1 0%, #b1d898 55%, #9ec885 100%)',
+            'radial-gradient(circle at 22% 20%, #d4ebb8 0%, #b7dc9a 52%, #9dc782 100%)',
           boxShadow:
-            'inset 0 2px 10px rgba(74, 59, 48, 0.12), 0 8px 22px rgba(74, 59, 48, 0.12)',
+            'inset 0 2px 10px rgba(74, 59, 48, 0.14), 0 8px 22px rgba(74, 59, 48, 0.14)',
           border: '3px solid #d9cbb8',
           overflow: 'hidden'
         }}
       >
-        {/* Decorative top stepping stones */}
-        <div
+        {/* Top Cottage Doorway & Stone Wall Scene (inline SVG, 100% offline) */}
+        <svg
+          viewBox="0 0 360 92"
+          width="100%"
+          height="auto"
           aria-hidden="true"
+          style={{ display: 'block', margin: '0 -8px 4px', width: 'calc(100% + 16px)' }}
+        >
+          {/* Cottage plaster wall */}
+          <rect x="0" y="0" width="360" height="58" fill="#efe4d2" />
+          <rect x="0" y="0" width="360" height="10" fill="#b88463" />
+
+          {/* Left cottage window */}
+          <rect x="44" y="18" width="46" height="28" rx="4" fill="#9bc2cf" stroke="#7d5c44" strokeWidth="3" />
+          <line x1="67" y1="18" x2="67" y2="46" stroke="#7d5c44" strokeWidth="2" />
+          <line x1="44" y1="32" x2="90" y2="32" stroke="#7d5c44" strokeWidth="2" />
+          <rect x="40" y="44" width="54" height="6" rx="2" fill="#8f6244" />
+
+          {/* Right cottage window */}
+          <rect x="270" y="18" width="46" height="28" rx="4" fill="#9bc2cf" stroke="#7d5c44" strokeWidth="3" />
+          <line x1="293" y1="18" x2="293" y2="46" stroke="#7d5c44" strokeWidth="2" />
+          <line x1="270" y1="32" x2="316" y2="32" stroke="#7d5c44" strokeWidth="2" />
+          <rect x="266" y="44" width="54" height="6" rx="2" fill="#8f6244" />
+
+          {/* Center wooden cottage door */}
+          <path
+            d="M158 58 V24 A22 22 0 0 1 202 24 V58 Z"
+            fill="#a6724f"
+            stroke="#6e4931"
+            strokeWidth="3"
+          />
+          <circle cx="194" cy="40" r="2.5" fill="#f3d8a4" />
+          {/* Little wreath on door */}
+          <circle cx="180" cy="28" r="7" fill="none" stroke="#6d9b58" strokeWidth="3.5" />
+          <circle cx="177" cy="25" r="1.5" fill="#e89bb0" />
+          <circle cx="184" cy="29" r="1.5" fill="#f5c66b" />
+
+          {/* Doorstep */}
+          <rect x="150" y="56" width="60" height="8" rx="3" fill="#cfc5b7" stroke="#9e9282" strokeWidth="1.5" />
+
+          {/* Left & right low stone walls */}
+          <rect x="0" y="48" width="112" height="20" rx="5" fill="#c7bdb0" stroke="#918576" strokeWidth="2" />
+          <rect x="248" y="48" width="112" height="20" rx="5" fill="#c7bdb0" stroke="#918576" strokeWidth="2" />
+
+          {/* Potted flowers beside the door */}
+          <path d="M132 62 H146 L144 72 H134 Z" fill="#c77d56" />
+          <circle cx="139" cy="56" r="7" fill="#77a662" />
+          <circle cx="137" cy="54" r="2" fill="#fffdf7" />
+          <circle cx="142" cy="57" r="2" fill="#fffdf7" />
+
+          <path d="M214 62 H228 L226 72 H216 Z" fill="#c77d56" />
+          <circle cx="221" cy="56" r="7" fill="#77a662" />
+          <circle cx="219" cy="55" r="2" fill="#f9d8e2" />
+          <circle cx="224" cy="57" r="2" fill="#f9d8e2" />
+
+          {/* Stepping stones leading from cottage door to heart */}
+          <ellipse cx="180" cy="76" rx="14" ry="5" fill="#d9d0c3" stroke="#a69a8a" strokeWidth="1.2" />
+          <ellipse cx="174" cy="87" rx="12" ry="4.5" fill="#d2c8ba" stroke="#a69a8a" strokeWidth="1.2" />
+        </svg>
+
+        {/* Ambient butterflies & wildflowers (inline SVG overlay) */}
+        <svg
+          viewBox="0 0 360 320"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: '78px 0 0 0',
+            width: '100%',
+            height: 'calc(100% - 78px)',
+            pointerEvents: 'none',
+            zIndex: 1
+          }}
+        >
+          {/* Left butterfly */}
+          <g transform="translate(46, 36) rotate(-14)">
+            <ellipse cx="-5" cy="0" rx="5" ry="3.5" fill="#f7c85c" />
+            <ellipse cx="5" cy="0" rx="5" ry="3.5" fill="#f7c85c" />
+            <line x1="0" y1="-4" x2="0" y2="4" stroke="#6e4b2a" strokeWidth="1.2" />
+          </g>
+          {/* Right butterfly */}
+          <g transform="translate(314, 198) rotate(12)">
+            <ellipse cx="-5" cy="0" rx="5" ry="3.5" fill="#8ccbf0" />
+            <ellipse cx="5" cy="0" rx="5" ry="3.5" fill="#8ccbf0" />
+            <line x1="0" y1="-4" x2="0" y2="4" stroke="#3c5e78" strokeWidth="1.2" />
+          </g>
+          {/* Corner wildflowers */}
+          <circle cx="28" cy="242" r="3" fill="#fffdf7" />
+          <circle cx="38" cy="252" r="2.5" fill="#f7d1dc" />
+          <circle cx="332" cy="54" r="3" fill="#fffdf7" />
+          <circle cx="322" cy="64" r="2.5" fill="#f7d1dc" />
+          <circle cx="318" cy="272" r="3" fill="#fffdf7" />
+          <circle cx="48" cy="278" r="2.5" fill="#f7e3a1" />
+        </svg>
+
+        {/* Pointed-tip Heart Soil Bed */}
+        <div
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 6,
-            marginBottom: 8
-          }}
-        >
-          <div style={{ display: 'flex', gap: 18 }}>
-            <span
-              style={{
-                width: 24,
-                height: 11,
-                borderRadius: 999,
-                background: '#d6cdc0',
-                boxShadow: 'inset 0 -2px 0 rgba(74,59,48,0.16)'
-              }}
-            />
-            <span
-              style={{
-                width: 20,
-                height: 10,
-                borderRadius: 999,
-                background: '#dfd6c8',
-                boxShadow: 'inset 0 -2px 0 rgba(74,59,48,0.14)'
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Low corner stone walls */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: 58,
-            height: 18,
-            background:
-              'linear-gradient(180deg, #cdc4b6 0%, #a99e90 100%)',
-            borderBottomRightRadius: 10,
-            boxShadow: '0 2px 4px rgba(74,59,48,0.18)'
-          }}
-        />
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            width: 58,
-            height: 18,
-            background:
-              'linear-gradient(180deg, #cdc4b6 0%, #a99e90 100%)',
-            borderBottomLeftRadius: 10,
-            boxShadow: '0 2px 4px rgba(74,59,48,0.18)'
-          }}
-        />
-
-        {/* Rain sparkle overlay when watering */}
-        {watering && (
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              pointerEvents: 'none',
-              zIndex: 10,
-              backgroundImage:
-                'radial-gradient(circle, rgba(255,255,255,0.85) 2px, transparent 3px), radial-gradient(circle, rgba(186,230,253,0.9) 2px, transparent 3px)',
-              backgroundSize: '42px 42px, 60px 60px',
-              backgroundPosition: '10px 8px, 26px 22px',
-              opacity: 0.75
-            }}
-          />
-        )}
-
-        {/* Heart-shaped soil plot grid */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
             gap: 5,
             position: 'relative',
-            zIndex: 2
+            zIndex: 2,
+            marginTop: 6
           }}
         >
-          {heartGrid.map((row, ri) => (
+          {heartRows.map((row, ri) => (
             <div
               key={ri}
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-                gap: 5,
-                alignItems: 'center'
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: 5
               }}
             >
-              {row.map((slot, si) => {
-                if (!slot.active) {
-                  return <div key={`grass-${ri}-${si}`} style={{ aspectRatio: '1 / 1' }} />;
-                }
-
-                if (!slot.day || !slot.dateKey) {
-                  return (
-                    <div
-                      key={`empty-${ri}-${si}`}
-                      style={{
-                        aspectRatio: '1 / 1',
-                        borderRadius: 10,
-                        background: 'rgba(130, 89, 59, 0.25)',
-                        border: '1px dashed rgba(94, 62, 40, 0.3)'
-                      }}
-                    />
-                  );
-                }
-
+              {row.map((slot) => {
                 const entry = entriesMap[slot.dateKey];
                 const isFuture = slot.dateKey > todayKey;
                 const isToday = slot.dateKey === todayKey;
@@ -310,126 +327,102 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
                   : null;
 
                 return (
-                  <button
-                    key={slot.dateKey}
-                    type="button"
-                    onClick={() => handleSpotClick(slot.dateKey!)}
-                    aria-label={`${slot.dateKey}${entry ? ' entry' : ' empty'}`}
-                    title={entry?.caption || slot.dateKey}
-                    style={{
-                      position: 'relative',
-                      aspectRatio: '1 / 1',
-                      borderRadius: 10,
-                      border: isToday
-                        ? '2px solid #fffaf5'
-                        : '1.5px solid #754e34',
-                      background: entry
-                        ? 'linear-gradient(180deg, #9b6c4a 0%, #7d5336 100%)'
-                        : 'linear-gradient(180deg, #b58863 0%, #996d4b 100%)',
-                      boxShadow: isToday
-                        ? '0 0 0 2px rgba(122, 74, 120, 0.45), inset 0 2px 4px rgba(58, 36, 20, 0.28)'
-                        : 'inset 0 2px 4px rgba(58, 36, 20, 0.32)',
-                      padding: 0,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      opacity: isFuture ? 0.62 : 1,
-                      overflow: 'visible'
-                    }}
-                  >
-                    {entry && mood ? (
-                      <div
-                        className={watering ? 'sway-animate' : undefined}
-                        style={{
-                          transform: 'translateY(-4px)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
-                      >
-                        <Flower
-                          type={mood.flower}
-                          color={mood.color}
-                          size={30}
-                          withStem
-                          stemHeight={14}
-                          sway
-                        />
-                      </div>
-                    ) : (
-                      <span
-                        style={{
-                          width: 12,
-                          height: 6,
-                          borderRadius: 999,
-                          background: 'rgba(68, 43, 25, 0.35)',
-                          marginBottom: 2
-                        }}
-                      />
-                    )}
-                    <span
+                  <React.Fragment key={slot.dateKey}>
+                    <button
+                      type="button"
+                      onClick={() => handleSpotClick(slot.dateKey)}
+                      aria-label={`${slot.dateKey}${entry ? ' entry' : ' empty'}`}
+                      title={entry?.caption || slot.dateKey}
                       style={{
-                        position: 'absolute',
-                        bottom: 1,
-                        right: 3,
-                        fontSize: 9,
-                        fontWeight: 700,
-                        color: '#fffaf5',
-                        textShadow: '0 1px 2px rgba(42, 26, 15, 0.7)',
-                        lineHeight: 1
+                        position: 'relative',
+                        width: 44,
+                        height: 44,
+                        borderRadius: 12,
+                        border: isToday
+                          ? '2px solid #fffaf5'
+                          : '1.5px solid #6f4930',
+                        background: entry
+                          ? 'radial-gradient(circle at 50% 45%, #a87550 0%, #805436 100%)'
+                          : 'radial-gradient(circle at 50% 45%, #be916b 0%, #9b6e4c 100%)',
+                        boxShadow: isToday
+                          ? '0 0 0 2px rgba(122, 74, 120, 0.48), inset 0 2px 5px rgba(58, 36, 20, 0.28)'
+                          : 'inset 0 2px 5px rgba(58, 36, 20, 0.34), 0 1px 0 rgba(255,255,255,0.2)',
+                        padding: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        opacity: isFuture ? 0.65 : 1,
+                        overflow: 'visible',
+                        flexShrink: 0
                       }}
                     >
-                      {slot.day}
-                    </span>
-                  </button>
+                      {entry && mood ? (
+                        <div
+                          style={{
+                            transform: 'translateY(-4px)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                        >
+                          <Flower
+                            type={mood.flower}
+                            color={mood.color}
+                            size={29}
+                            withStem
+                            stemHeight={13}
+                            sway
+                          />
+                        </div>
+                      ) : (
+                        <span
+                          style={{
+                            width: 14,
+                            height: 7,
+                            borderRadius: 999,
+                            background: 'rgba(68, 43, 25, 0.32)',
+                            marginBottom: 2
+                          }}
+                        />
+                      )}
+                      <span
+                        style={{
+                          position: 'absolute',
+                          bottom: 2,
+                          right: 4,
+                          fontSize: 9,
+                          fontWeight: 700,
+                          color: '#fffaf5',
+                          textShadow: '0 1px 2px rgba(42, 26, 15, 0.78)',
+                          lineHeight: 1
+                        }}
+                      >
+                        {slot.day}
+                      </span>
+                    </button>
+                    {slot.gapAfter && <div style={{ width: 22 }} aria-hidden="true" />}
+                  </React.Fragment>
                 );
               })}
             </div>
           ))}
         </div>
 
-        {/* Bottom stepping stone & Water Garden pill */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: 14,
-            padding: '0 4px',
-            position: 'relative',
-            zIndex: 3
-          }}
+        {/* Bottom stepping stones & corner stone walls */}
+        <svg
+          viewBox="0 0 360 40"
+          width="100%"
+          height="auto"
+          aria-hidden="true"
+          style={{ display: 'block', margin: '10px -8px -18px', width: 'calc(100% + 16px)' }}
         >
-          <span
-            aria-hidden="true"
-            style={{
-              width: 26,
-              height: 11,
-              borderRadius: 999,
-              background: '#d6cdc0',
-              boxShadow: 'inset 0 -2px 0 rgba(74,59,48,0.16)'
-            }}
-          />
-          <button
-            type="button"
-            onClick={handleWaterGarden}
-            style={{
-              border: '1.5px solid #e2d4c2',
-              borderRadius: 999,
-              background: '#fffaf5',
-              color: '#4a3b30',
-              fontSize: 12,
-              fontWeight: 700,
-              padding: '7px 14px',
-              cursor: 'pointer',
-              boxShadow: '0 4px 10px rgba(74, 59, 48, 0.14)'
-            }}
-          >
-            {watering ? 'Watering…' : 'Water Garden'}
-          </button>
-        </div>
+          <ellipse cx="180" cy="10" rx="14" ry="5" fill="#d9d0c3" stroke="#a69a8a" strokeWidth="1.2" />
+          <ellipse cx="166" cy="24" rx="13" ry="5" fill="#d2c8ba" stroke="#a69a8a" strokeWidth="1.2" />
+          <rect x="0" y="20" width="96" height="20" rx="5" fill="#c7bdb0" stroke="#918576" strokeWidth="2" />
+          <rect x="264" y="20" width="96" height="20" rx="5" fill="#c7bdb0" stroke="#918576" strokeWidth="2" />
+        </svg>
       </div>
     </section>
   );
