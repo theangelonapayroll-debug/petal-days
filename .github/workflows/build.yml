@@ -39,13 +39,12 @@ jobs:
           if [ ! -d "android" ]; then
             npx cap add android
           fi
-          npx cap sync android
 
       - name: Generate Android app icons
-        run: |
-          if [ -f "assets/icon.png" ]; then
-            npx --yes @capacitor/assets generate --android
-          fi
+        run: npx --yes @capacitor/assets generate --android
+
+      - name: Sync Android project
+        run: npx cap sync android
 
       - name: Build debug APK
         run: |
