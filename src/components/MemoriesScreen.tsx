@@ -15,6 +15,49 @@ interface MemoriesScreenProps {
   onSelectDate: (date: string) => void;
 }
 
+interface BouquetSpot {
+  x: number; // % from left
+  y: number; // % from top
+  angle: number; // deg rotation from bouquet center
+  z: number;
+}
+
+/**
+ * Generates exact, well-distributed bouquet canopy coordinates
+ * fanning out naturally from the wrapped stem center (50%, 76%).
+ */
+const getBouquetSpots = (totalDays: number): BouquetSpot[] => {
+  const spots: BouquetSpot[] = [];
+  // 4 layered arcs from back-top to front-bottom so every flower is visible & tappable
+  const rings = [
+    { count: Math.ceil(totalDays * 0.28), radiusX: 39, radiusY: 36, startDeg: -158, endDeg: -22, yBase: 55, z: 1 },
+    { count: Math.ceil(totalDays * 0.28), radiusX: 30, radiusY: 28, startDeg: -152, endDeg: -28, yBase: 56, z: 2 },
+    { count: Math.ceil(totalDays * 0.24), radiusX: 20, radiusY: 20, startDeg: -145, endDeg: -35, yBase: 58, z: 3 },
+    { count: totalDays, radiusX: 11, radiusY: 11, startDeg: -135, endDeg: -45, yBase: 57, z: 4 }
+  ];
+
+  let placed = 0;
+  for (const ring of rings) {
+    const remaining = totalDays - placed;
+    if (remaining <= 0) break;
+    const n = Math.min(ring.count, remaining);
+
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      const deg = ring.startDeg + (ring.endDeg - ring.startDeg) * t;
+      const rad = (deg * Math.PI) / 180;
+      const x = 50 + Math.cos(rad) * ring.radiusX;
+      const y = ring.yBase + Math.sin(rad) * ring.radiusY;
+      // Tilt slightly outward like stems fanned in a real hand-tied bouquet
+      const angle = ((deg + 90) / 68) * 32;
+      spots.push({ x, y, angle, z: ring.z });
+      placed++;
+    }
+  }
+
+  return spots;
+};
+
 export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
   moods,
   refreshTick,
@@ -44,6 +87,14 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
     const [y, m] = ym.split('-').map(Number);
     return new Date(y, m - 1, 1).toLocaleDateString('en-GB', {
       month: 'long',
+      year: 'numeric'
+    });
+  };
+
+  const formatShortMonth = (ym: string) => {
+    const [y, m] = ym.split('-').map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString('en-GB', {
+      month: 'short',
       year: 'numeric'
     });
   };
@@ -213,144 +264,254 @@ export const MemoriesScreen: React.FC<MemoriesScreenProps> = ({
       )}
 
       {view === 'bouquet' && entries.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 12 }}>
           {groupedByMonth.map(([monthKey, monthEntries]) => {
             const totalDays = getDaysInMonth(monthKey);
+            const budsCount = totalDays - monthEntries.length;
             const entryByDay = new Map<number, DiaryEntry>();
             monthEntries.forEach((e) => {
               const dayNum = Number(e.date.slice(8, 10));
               entryByDay.set(dayNum, e);
             });
 
-            const allDays = Array.from({ length: totalDays }, (_, i) => i + 1);
+            const spots = getBouquetSpots(totalDays);
 
             return (
               <div
                 key={monthKey}
                 style={{
                   backgroundColor: '#fffdf9',
-                  border: '1px solid #ece6dc',
-                  borderRadius: 16,
-                  padding: 16,
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+                  border: '1px dashed #dfd4c4',
+                  borderRadius: 18,
+                  padding: '14px 14px 16px',
+                  boxShadow: '0 4px 14px rgba(74, 59, 48, 0.06)'
                 }}
               >
+                {/* Header */}
                 <div
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'baseline',
-                    marginBottom: 12
+                    paddingBottom: 10,
+                    borderBottom: '1px solid #efe7db',
+                    marginBottom: 8
                   }}
                 >
-                  <strong style={{ fontSize: 16, color: '#3f3831' }}>
+                  <strong style={{ fontSize: 17, color: '#3f3831', fontFamily: 'Georgia, serif' }}>
                     {formatMonth(monthKey)}
                   </strong>
                   <span style={{ fontSize: 12, color: '#8f8478' }}>
-                    {monthEntries.length} / {totalDays} flowers
+                    {monthEntries.length} / {totalDays} blooming
                   </span>
                 </div>
 
+                {/* Bundled Bouquet Canvas */}
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(38px, 1fr))',
-                    gap: 8,
-                    justifyItems: 'center',
-                    alignItems: 'end',
-                    padding: '14px 10px',
-                    borderRadius: 12,
-                    backgroundColor: '#faf5ec'
+                    position: 'relative',
+                    width: '100%',
+                    aspectRatio: '1 / 1.05',
+                    backgroundColor: '#faf5ec',
+                    borderRadius: 14,
+                    overflow: 'hidden'
                   }}
                 >
-                  {allDays.map((day) => {
-                    const entry = entryByDay.get(day);
-                    const dateKey = `${monthKey}-${String(day).padStart(2, '0')}`;
-
-                    if (entry) {
-                      const mood = getMood(entry.moodId);
+                  {/* Stems SVG radiating from tied knot (50, 77) to every flower/bud */}
+                  <svg
+                    viewBox="0 0 100 105"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      pointerEvents: 'none',
+                      zIndex: 0
+                    }}
+                  >
+                    {spots.map((spot, idx) => {
+                      const day = idx + 1;
+                      const isFilled = entryByDay.has(day);
+                      const targetY = spot.y * 1.05;
+                      const ctrlX = (50 + spot.x) / 2;
+                      const ctrlY = (78 + targetY) / 2 + 4;
                       return (
-                        <button
-                          key={dateKey}
-                          type="button"
-                          onClick={() => onSelectDate(dateKey)}
-                          title={`${dateKey} — ${mood.name}`}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            padding: 0
-                          }}
-                        >
-                          <Flower
-                            type={mood.flower}
-                            color={mood.color}
-                            size={30}
-                            withStem
-                            stemHeight={26}
-                          />
-                          <span style={{ fontSize: 9, color: '#6e645a', marginTop: 2 }}>
-                            {day}
-                          </span>
-                        </button>
+                        <path
+                          key={`stem-${day}`}
+                          d={`M 50 96 Q 50 82, 50 76 Q ${ctrlX} ${ctrlY}, ${spot.x} ${targetY}`}
+                          fill="none"
+                          stroke={isFilled ? '#5e8c54' : '#b7c2aa'}
+                          strokeWidth={isFilled ? 1.1 : 0.7}
+                          strokeLinecap="round"
+                          opacity={isFilled ? 0.9 : 0.55}
+                        />
                       );
-                    }
+                    })}
+
+                    {/* Exposed bottom stem ends peeking below paper wrap */}
+                    <path d="M 46 86 L 44 98" stroke="#4f7846" strokeWidth="1.5" strokeLinecap="round" />
+                    <path d="M 48 86 L 47 99" stroke="#5e8c54" strokeWidth="1.5" strokeLinecap="round" />
+                    <path d="M 50 86 L 50 100" stroke="#486e40" strokeWidth="1.6" strokeLinecap="round" />
+                    <path d="M 52 86 L 53 99" stroke="#5e8c54" strokeWidth="1.5" strokeLinecap="round" />
+                    <path d="M 54 86 L 56 98" stroke="#4f7846" strokeWidth="1.5" strokeLinecap="round" />
+
+                    {/* Kraft paper wrap */}
+                    <path
+                      d="M 30 57 L 42 88 L 58 88 L 70 57 L 50 64 Z"
+                      fill="#d8b993"
+                      stroke="#b5926b"
+                      strokeWidth="0.8"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M 35 61 L 46 88 L 54 88 L 65 61 L 50 66 Z"
+                      fill="#e5caa7"
+                      opacity="0.7"
+                    />
+
+                    {/* Twine ribbon & bow */}
+                    <path
+                      d="M 40.5 76 Q 50 79.5 59.5 76"
+                      fill="none"
+                      stroke="#9c734e"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M 50 77.5 C 43 72, 38 76, 44 80 C 46 81, 48 79, 50 77.5 Z"
+                      fill="none"
+                      stroke="#9c734e"
+                      strokeWidth="1.5"
+                    />
+                    <path
+                      d="M 50 77.5 C 57 72, 62 76, 56 80 C 54 81, 52 79, 50 77.5 Z"
+                      fill="none"
+                      stroke="#9c734e"
+                      strokeWidth="1.5"
+                    />
+                    <path d="M 49.5 78.5 L 46 86" fill="none" stroke="#9c734e" strokeWidth="1.3" strokeLinecap="round" />
+                    <path d="M 50.5 78.5 L 54 86" fill="none" stroke="#9c734e" strokeWidth="1.3" strokeLinecap="round" />
+                  </svg>
+
+                  {/* Flowers & Buds positioned in the canopy */}
+                  {spots.map((spot, idx) => {
+                    const day = idx + 1;
+                    const dateKey = `${monthKey}-${String(day).padStart(2, '0')}`;
+                    const entry = entryByDay.get(day);
+                    const mood = entry ? getMood(entry.moodId) : null;
 
                     return (
                       <button
                         key={dateKey}
                         type="button"
                         onClick={() => onSelectDate(dateKey)}
-                        title={`${dateKey} — empty`}
+                        title={entry && mood ? `${dateKey} — ${mood.name}` : `${dateKey} — bud`}
                         style={{
+                          position: 'absolute',
+                          left: `${spot.x}%`,
+                          top: `${spot.y}%`,
+                          transform: `translate(-50%, -50%) rotate(${spot.angle}deg)`,
+                          zIndex: spot.z,
                           background: 'none',
                           border: 'none',
+                          padding: 0,
                           cursor: 'pointer',
                           display: 'flex',
-                          flexDirection: 'column',
                           alignItems: 'center',
-                          justifyContent: 'flex-end',
-                          padding: 0,
-                          opacity: 0.45
+                          justifyContent: 'center'
                         }}
                       >
-                        <div
+                        {entry && mood ? (
+                          <Flower
+                            type={mood.flower}
+                            color={mood.color}
+                            size={30}
+                            withStem={false}
+                            sway
+                          />
+                        ) : (
+                          <span
+                            style={{
+                              width: 11,
+                              height: 15,
+                              borderRadius: '50% 50% 45% 45%',
+                              backgroundColor: '#b7c7a5',
+                              border: '1.5px solid #7f946c',
+                              display: 'inline-block',
+                              opacity: 0.85
+                            }}
+                          />
+                        )}
+                        <span
                           style={{
-                            height: 56,
+                            position: 'absolute',
+                            bottom: -4,
+                            right: -4,
+                            minWidth: 14,
+                            height: 14,
+                            padding: '0 2px',
+                            borderRadius: 999,
+                            backgroundColor: entry ? '#fffdf8' : '#f2eadc',
+                            border: '1px solid #cbbca6',
+                            fontSize: 8,
+                            fontWeight: 700,
+                            color: entry ? '#4a3b30' : '#8f8478',
                             display: 'flex',
-                            flexDirection: 'column',
                             alignItems: 'center',
-                            justifyContent: 'flex-end'
+                            justifyContent: 'center',
+                            lineHeight: 1,
+                            transform: `rotate(${-spot.angle}deg)`
                           }}
                         >
-                          <span
-                            style={{
-                              width: 10,
-                              height: 10,
-                              borderRadius: '50%',
-                              border: '1.5px dashed #b9ae9e',
-                              backgroundColor: 'rgba(185, 174, 158, 0.12)'
-                            }}
-                          />
-                          <span
-                            style={{
-                              width: 2,
-                              height: 18,
-                              backgroundColor: '#cfc5b6',
-                              borderRadius: 1,
-                              marginTop: 2
-                            }}
-                          />
-                        </div>
-                        <span style={{ fontSize: 9, color: '#a89f93', marginTop: 2 }}>
                           {day}
                         </span>
                       </button>
                     );
                   })}
+
+                  {/* Hanging paper tag on the ribbon */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: '58%',
+                      top: '77%',
+                      transform: 'rotate(-8deg)',
+                      backgroundColor: '#f5ead6',
+                      border: '1px solid #cbb290',
+                      borderRadius: 4,
+                      padding: '3px 7px',
+                      boxShadow: '0 2px 5px rgba(74, 59, 48, 0.14)',
+                      fontSize: 9,
+                      fontWeight: 700,
+                      color: '#5a4635',
+                      fontFamily: 'Georgia, serif',
+                      lineHeight: 1.25,
+                      pointerEvents: 'none',
+                      zIndex: 6
+                    }}
+                  >
+                    <div>{formatShortMonth(monthKey)}</div>
+                    <div>
+                      {monthEntries.length}/{totalDays}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer summary pill */}
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: '6px 12px',
+                    borderRadius: 999,
+                    backgroundColor: '#f6eee1',
+                    textAlign: 'center',
+                    fontSize: 11,
+                    fontStyle: 'italic',
+                    color: '#6e6053',
+                    fontFamily: 'Georgia, serif'
+                  }}
+                >
+                  A bundled bouquet of your month’s days · {monthEntries.length} blooming, {budsCount} {budsCount === 1 ? 'bud' : 'buds'}
                 </div>
               </div>
             );
