@@ -28,6 +28,9 @@ const COLOR_OPTIONS = [
   '#E05A4F'  // poppy red
 ];
 
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
 interface SettingsScreenProps {
   moods: Mood[];
   onMoodsChanged: () => void;
@@ -52,6 +55,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   useEffect(() => {
     getSettings().then(setSettings);
   }, []);
+
+  const [selectedHour = '20', selectedMinute = '00'] = settings.reminderTime.split(':');
 
   const scheduleReminder = async (next: AppSettings) => {
     try {
@@ -167,12 +172,37 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         {settings.reminderEnabled && (
           <div className="settings-row" style={{ marginTop: 10 }}>
             <span>Time</span>
-            <input
-              type="time"
-              className="time-input"
-              value={settings.reminderTime}
-              onChange={(e) => handleTimeChange(e.target.value)}
-            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <select
+                className="time-input"
+                aria-label="Hour"
+                value={selectedHour}
+                onChange={(e) =>
+                  handleTimeChange(`${e.target.value}:${selectedMinute}`)
+                }
+              >
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+              <span>:</span>
+              <select
+                className="time-input"
+                aria-label="Minute"
+                value={selectedMinute}
+                onChange={(e) =>
+                  handleTimeChange(`${selectedHour}:${e.target.value}`)
+                }
+              >
+                {MINUTES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
       </div>
@@ -271,6 +301,52 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           All artwork and code are original and stored locally on your device.
         </p>
       </div>
+
+      {/* Made with love + Instagram Handle Footer */}
+      <footer
+        style={{
+          marginTop: 20,
+          marginBottom: 12,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: 13,
+          opacity: 0.8
+        }}
+      >
+        <span>made with love ❤</span>
+        <a
+          href="https://instagram.com/themonkandthemischief"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            color: 'inherit',
+            textDecoration: 'none',
+            fontWeight: 600
+          }}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+          </svg>
+          <span>@themonkandthemischief</span>
+        </a>
+      </footer>
     </section>
   );
 };
