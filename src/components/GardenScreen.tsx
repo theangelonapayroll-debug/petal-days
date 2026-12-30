@@ -238,29 +238,29 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
                   ? '0 0 0 2px rgba(122, 74, 120, 0.45)'
                   : 'none',
                 display: 'flex',
-                flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
                 opacity: isFuture ? 0.65 : 1,
-                overflow: 'visible'
+                overflow: 'hidden'
               }}
             >
               {entry && mood ? (
                 <div
                   style={{
-                    transform: 'translateY(-14%)',
+                    width: '88%',
+                    height: '88%',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center'
+                    justifyContent: 'center',
+                    pointerEvents: 'none'
                   }}
                 >
                   <Flower
                     type={mood.flower}
                     color={mood.color}
-                    size={28}
-                    withStem
-                    stemHeight={12}
+                    size={22}
+                    withStem={false}
                     sway
                   />
                 </div>
@@ -271,7 +271,7 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
                     height: 5,
                     borderRadius: 999,
                     background: 'rgba(68, 43, 25, 0.15)',
-                    marginBottom: 2
+                    pointerEvents: 'none'
                   }}
                 />
               )}
@@ -283,8 +283,10 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
                   fontSize: 9,
                   fontWeight: 700,
                   color: '#fffaf5',
-                  textShadow: '0 1px 2px rgba(42, 26, 15, 0.85)',
-                  lineHeight: 1
+                  textShadow: '0 1px 2px rgba(42, 26, 15, 0.9)',
+                  lineHeight: 1,
+                  zIndex: 2,
+                  pointerEvents: 'none'
                 }}
               >
                 {plot.day}
