@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { compressImage, deleteEntry, getEntry, saveEntry } from '../db';
 import {
@@ -108,6 +109,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   }, [activeDate]);
 
   const pickWithCapacitor = async (source: CameraSource) => {
+    if (!Capacitor.isNativePlatform()) {
+      fileInputRef.current?.click();
+      return;
+    }
+
     try {
       const result = await Camera.getPhoto({
         quality: 85,
@@ -120,7 +126,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         setStatusMsg('');
       }
     } catch {
-      fileInputRef.current?.click();
+      // User cancelled or permission denied
     }
   };
 
