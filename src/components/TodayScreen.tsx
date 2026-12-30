@@ -16,9 +16,34 @@ interface TodayScreenProps {
   dateKey: string;
   moods: Mood[];
   onSaved: () => void;
+  onDateChange?: (nextDateKey: string) => void;
 }
 
-export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSaved }) => {
+const getTodayKey = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const shiftDateKey = (key: string, days: number): string => {
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + days);
+  const ny = dt.getFullYear();
+  const nm = String(dt.getMonth() + 1).padStart(2, '0');
+  const nd = String(dt.getDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+};
+
+export const TodayScreen: React.FC<TodayScreenProps> = ({
+  dateKey,
+  moods,
+  onSaved,
+  onDateChange
+}) => {
+  const [activeDate, setActiveDate] = useState<string>(dateKey);
   const [photo, setPhoto] = useState<string>('');
   const [caption, setCaption] = useState<string>('');
   const [selectedMoodId, setSelectedMoodId] = useState<string | null>(null);
@@ -29,6 +54,10 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
   const [bloomKey, setBloomKey] = useState(0);
   const [statusMsg, setStatusMsg] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  const todayKey = getTodayKey();
+  const isToday = activeDate === todayKey;
 
   const visibleMoods = moods.filter((m) => !m.hidden);
   const activeMood =
@@ -37,8 +66,18 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
     POLAROID_FRAMES.find((f) => f.id === frameId) ?? POLAROID_FRAMES[0];
 
   useEffect(() => {
+    setActiveDate(dateKey);
+  }, [dateKey]);
+
+  const changeDate = (nextKey: string) => {
+    if (!nextKey || nextKey > todayKey) return;
+    setActiveDate(nextKey);
+    onDateChange?.(nextKey);
+  };
+
+  useEffect(() => {
     let active = true;
-    getEntry(dateKey).then((entry) => {
+    getEntry(activeDate).then((entry) => {
       if (!active) return;
       if (entry) {
         setExisting(entry);
@@ -60,7 +99,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
     return () => {
       active = false;
     };
-  }, [dateKey]);
+  }, [activeDate]);
 
   const pickWithCapacitor = async (source: CameraSource) => {
     try {
@@ -110,13 +149,13 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
 
   const handleSave = async () => {
     if (!photo) {
-      setStatusMsg('Add a photo first to plant today’s flower.');
+      setStatusMsg('Add a photo first to plant this day’s flower.');
       return;
     }
     setSaving(true);
     const now = Date.now();
     const entry: DiaryEntry = {
-      date: dateKey,
+      date: activeDate,
       photoPath: photo,
       caption: caption.trim(),
       moodId: selectedMoodId,
@@ -136,7 +175,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
 
   const handleDelete = async () => {
     if (!existing) return;
-    await deleteEntry(dateKey);
+    await deleteEntry(activeDate);
     setExisting(null);
     setPhoto('');
     setCaption('');
@@ -147,10 +186,120 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
     onSaved();
   };
 
+  const openDatePicker = () => {
+    const el = dateInputRef.current;
+    if (!el) return;
+    if (typeof el.showPicker === 'function') {
+      el.showPicker();
+    } else {
+      el.click();
+    }
+  };
+
   return (
     <section>
-      <h1 className="heading">{formatDisplayDate(dateKey)}</h1>
-      <p className="subtitle">Pick a mood to plant its flower</p>
+      {/* Date Navigation Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          marginBottom: 4
+        }}
+      >
+        <button
+          type="button"
+          className="btn-pill soft"
+          onClick={() => changeDate(shiftDateKey(activeDate, -1))}
+          aria-label="Previous day"
+          style={{ padding: '6px 12px', fontSize: 16, lineHeight: 1 }}
+        >
+          ‹
+        </button>
+
+        <div style={{ position: 'relative', textAlign: 'center', flex: 1 }}>
+          <button
+            type="button"
+            onClick={openDatePicker}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '2px 8px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6
+            }}
+            title="Pick a date"
+          >
+            <h1 className="heading" style={{ margin: 0 }}>
+              {formatDisplayDate(activeDate)}
+            </h1>
+            <span style={{ fontSize: 13, color: '#7a7065' }}>▾</span>
+          </button>
+
+          <input
+            ref={dateInputRef}
+            type="date"
+            value={activeDate}
+            max={todayKey}
+            onChange={(e) => changeDate(e.target.value)}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              opacity: 0,
+              pointerEvents: 'none',
+              width: '100%',
+              height: '100%'
+            }}
+            aria-label="Choose date"
+          />
+        </div>
+
+        <button
+          type="button"
+          className="btn-pill soft"
+          onClick={() => changeDate(shiftDateKey(activeDate, 1))}
+          disabled={isToday}
+          aria-label="Next day"
+          style={{
+            padding: '6px 12px',
+            fontSize: 16,
+            lineHeight: 1,
+            opacity: isToday ? 0.35 : 1,
+            cursor: isToday ? 'default' : 'pointer'
+          }}
+        >
+          ›
+        </button>
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          marginBottom: 8
+        }}
+      >
+        <p className="subtitle" style={{ margin: 0 }}>
+          {isToday
+            ? 'Pick a mood to plant its flower'
+            : 'Viewing a past day'}
+        </p>
+        {!isToday && (
+          <button
+            type="button"
+            className="btn-pill soft"
+            onClick={() => changeDate(todayKey)}
+            style={{ fontSize: 11, padding: '3px 9px' }}
+          >
+            Back to Today
+          </button>
+        )}
+      </div>
 
       <div className="today-stage">
         <div
@@ -183,7 +332,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
           <div className="photo-slot" style={{ position: 'relative' }}>
             {photo ? (
               <>
-                <img src={photo} alt="Today's memory" />
+                <img src={photo} alt="Memory" />
                 {stickers.map((s) => (
                   <button
                     key={s.id}
@@ -211,7 +360,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
               </>
             ) : (
               <>
-                <div className="photo-placeholder-text">Add today’s photo</div>
+                <div className="photo-placeholder-text">
+                  {isToday ? 'Add today’s photo' : 'Add a photo for this day'}
+                </div>
                 <div className="photo-actions">
                   <button
                     type="button"
@@ -389,7 +540,13 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ dateKey, moods, onSave
           onClick={handleSave}
           disabled={saving}
         >
-          {saving ? 'Planting...' : existing ? 'Update memory' : 'Save today'}
+          {saving
+            ? 'Planting...'
+            : existing
+              ? 'Update memory'
+              : isToday
+                ? 'Save today'
+                : 'Save memory'}
         </button>
         {existing && (
           <button type="button" className="btn-pill soft" onClick={handleDelete}>
