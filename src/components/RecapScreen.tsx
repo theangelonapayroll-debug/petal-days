@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getAllEntries } from '../db';
 import {
   DEFAULT_DAISY_MOOD,
@@ -9,6 +9,8 @@ import {
 import { Flower } from './Flower';
 
 type RecapRange = 'week' | 'month' | 'year' | 'custom';
+
+const STORY_DURATION_MS = 3500;
 
 const MONTH_LABELS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -61,9 +63,15 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
     formatDateKey(new Date(currentYear, currentMonth, 1))
   );
   const [customEnd, setCustomEnd] = useState<string>(formatDateKey(today));
-  const [includeMoodsInExport, setIncludeMoodsInExport] = useState(false);
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
-  const [notice, setNotice] = useState('');
+
+  // Story / timelapse player state
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [storyIndex, setStoryIndex] = useState(0);
+  const [storyProgress, setStoryProgress] = useState(0); // 0 to 1
+  const [isPaused, setIsPaused] = useState(false);
+  const elapsedRef = useRef(0);
+  const lastFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     getAllEntries().then((list) => {
@@ -95,6 +103,70 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
     }
     return entries.filter((e) => e.date >= customStart && e.date <= customEnd);
   }, [entries, range, currentYear, currentMonth, today, customStart, customEnd]);
+
+  // Reset elapsed when slide changes
+  useEffect(() => {
+    elapsedRef.current = 0;
+    lastFrameRef.current = null;
+    setStoryProgress(0);
+  }, [storyIndex, storyOpen]);
+
+  // Auto-advance timer like Instagram Stories / WhatsApp Status
+  useEffect(() => {
+    if (!storyOpen || isPaused || filteredEntries.length === 0) {
+      lastFrameRef.current = null;
+      return;
+    }
+
+    let rafId = 0;
+    const tick = (now: number) => {
+      if (lastFrameRef.current === null) {
+        lastFrameRef.current = now;
+      }
+      const delta = now - lastFrameRef.current;
+      lastFrameRef.current = now;
+      elapsedRef.current += delta;
+
+      const pct = Math.min(elapsedRef.current / STORY_DURATION_MS, 1);
+      setStoryProgress(pct);
+
+      if (pct >= 1) {
+        if (storyIndex + 1 < filteredEntries.length) {
+          setStoryIndex((idx) => idx + 1);
+        } else {
+          setStoryOpen(false);
+          setStoryIndex(0);
+        }
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [storyOpen, isPaused, storyIndex, filteredEntries.length]);
+
+  const openStory = (startAt = 0) => {
+    if (filteredEntries.length === 0) return;
+    setStoryIndex(startAt);
+    setIsPaused(false);
+    setStoryOpen(true);
+  };
+
+  const goPrevStory = () => {
+    setStoryIndex((idx) => (idx > 0 ? idx - 1 : 0));
+    elapsedRef.current = 0;
+    setStoryProgress(0);
+  };
+
+  const goNextStory = () => {
+    if (storyIndex + 1 < filteredEntries.length) {
+      setStoryIndex((idx) => idx + 1);
+    } else {
+      setStoryOpen(false);
+      setStoryIndex(0);
+    }
+  };
 
   const weekDays = useMemo(() => {
     const days: { dateKey: string; dayName: string; dayNum: number; entry?: DiaryEntry }[] = [];
@@ -178,122 +250,10 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
     });
   }, [entries, currentYear]);
 
-  const handleSaveAsImage = async () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 900;
-    canvas.height = includeMoodsInExport ? 1080 : 900;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Blush background
-    ctx.fillStyle = '#FBE3E4';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Title
-    ctx.fillStyle = '#4A3B30';
-    ctx.font = 'bold 52px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      range === 'year'
-        ? `${currentYear} scrapbook`
-        : range === 'month'
-          ? `${MONTH_LABELS[currentMonth]} scrapbook`
-          : range === 'week'
-            ? 'Your week in stamps'
-            : 'Custom scrapbook',
-      canvas.width / 2,
-      96
-    );
-
-    ctx.fillStyle = '#756154';
-    ctx.font = '28px sans-serif';
-    ctx.fillText(
-      `${filteredEntries.length} ${filteredEntries.length === 1 ? 'flower' : 'flowers'} planted`,
-      canvas.width / 2,
-      146
-    );
-
-    // Garden card
-    ctx.fillStyle = '#FFFAF5';
-    ctx.fillRect(60, 190, canvas.width - 120, 560);
-
-    // Draw dots for each flower in range
-    const cols = 7;
-    filteredEntries.slice(0, 49).forEach((entry, idx) => {
-      const mood = moods.find((m) => m.id === entry.moodId) ?? DEFAULT_DAISY_MOOD;
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const cx = 150 + col * 100;
-      const cy = 270 + row * 70;
-
-      ctx.strokeStyle = '#5E8C54';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + 8);
-      ctx.lineTo(cx, cy + 28);
-      ctx.stroke();
-
-      ctx.fillStyle = mood.color;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    if (includeMoodsInExport && moodCounts.length > 0) {
-      ctx.fillStyle = '#4A3B30';
-      ctx.font = 'bold 30px sans-serif';
-      ctx.fillText('Mood summary', canvas.width / 2, 815);
-
-      ctx.font = '24px sans-serif';
-      moodCounts.slice(0, 5).forEach((item, i) => {
-        ctx.fillText(
-          `${item.mood.name}: ${item.count}`,
-          canvas.width / 2,
-          862 + i * 38
-        );
-      });
-    }
-
-    const fileName = `petal-days-recap-${range}.png`;
-
-    canvas.toBlob(async (blob) => {
-      if (!blob) {
-        setNotice('Could not generate image.');
-        return;
-      }
-
-      const file = new File([blob], fileName, { type: 'image/png' });
-
-      // Prefer native Share/Save sheet on Android & mobile browsers
-      if (
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [file] })
-      ) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: 'Petal Days Recap'
-          });
-          setNotice('Recap image ready to save.');
-          return;
-        } catch (err) {
-          // User cancelled share sheet
-          if ((err as Error)?.name === 'AbortError') return;
-        }
-      }
-
-      // Fallback download for desktop browsers
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setNotice('Recap image saved.');
-    }, 'image/png');
-  };
+  const activeStory = storyOpen ? filteredEntries[storyIndex] : null;
+  const activeMood = activeStory
+    ? moods.find((m) => m.id === activeStory.moodId) ?? DEFAULT_DAISY_MOOD
+    : null;
 
   return (
     <section>
@@ -320,13 +280,24 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
             className={`recap-pill ${range === r ? 'active' : ''}`}
             onClick={() => {
               setRange(r);
-              setNotice('');
+              setStoryOpen(false);
             }}
           >
             {r.charAt(0).toUpperCase() + r.slice(1)}
           </button>
         ))}
       </div>
+
+      {filteredEntries.length > 0 && (
+        <button
+          type="button"
+          className="btn-save-image"
+          style={{ marginBottom: 14 }}
+          onClick={() => openStory(0)}
+        >
+          ▶ Play recap story ({filteredEntries.length})
+        </button>
+      )}
 
       {range === 'custom' && (
         <div className="settings-card" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -918,25 +889,199 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
         </div>
       )}
 
-      <div className="settings-card">
-        <label className="settings-row" style={{ cursor: 'pointer' }}>
-          <span>Include moods in exported image</span>
-          <input
-            type="checkbox"
-            checked={includeMoodsInExport}
-            onChange={(e) => setIncludeMoodsInExport(e.target.checked)}
-          />
-        </label>
-      </div>
+      {/* Full-screen Story / Status Timelapse Viewer */}
+      {storyOpen && activeStory && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            backgroundColor: '#1a1412',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            userSelect: 'none',
+            touchAction: 'manipulation'
+          }}
+        >
+          {/* Progress bars */}
+          <div
+            style={{
+              display: 'flex',
+              gap: 4,
+              padding: '12px 12px 8px',
+              zIndex: 3
+            }}
+          >
+            {filteredEntries.map((entry, idx) => {
+              const fill =
+                idx < storyIndex
+                  ? 100
+                  : idx === storyIndex
+                    ? Math.round(storyProgress * 100)
+                    : 0;
+              return (
+                <div
+                  key={entry.date}
+                  style={{
+                    flex: 1,
+                    height: 3,
+                    borderRadius: 999,
+                    backgroundColor: 'rgba(255, 250, 245, 0.3)',
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${fill}%`,
+                      height: '100%',
+                      backgroundColor: '#fffaf5'
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
 
-      <button type="button" className="btn-save-image" onClick={handleSaveAsImage}>
-        Save as image
-      </button>
+          {/* Header */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0 14px 8px',
+              color: '#fffaf5',
+              zIndex: 3
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {activeMood && (
+                <Flower type={activeMood.flower} color={activeMood.color} size={22} />
+              )}
+              <div style={{ lineHeight: 1.2 }}>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{activeStory.date}</div>
+                {activeMood && (
+                  <div style={{ fontSize: 11, opacity: 0.85 }}>{activeMood.name}</div>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStoryOpen(false)}
+              aria-label="Close recap story"
+              style={{
+                background: 'rgba(255, 250, 245, 0.16)',
+                border: 'none',
+                color: '#fffaf5',
+                width: 32,
+                height: 32,
+                borderRadius: '50%',
+                fontSize: 20,
+                lineHeight: 1,
+                cursor: 'pointer'
+              }}
+            >
+              ×
+            </button>
+          </div>
 
-      {notice && (
-        <p className="subtitle" style={{ textAlign: 'center', marginTop: 10 }}>
-          {notice}
-        </p>
+          {/* Photo + Tap zones */}
+          <div
+            style={{
+              position: 'relative',
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden'
+            }}
+            onPointerDown={() => setIsPaused(true)}
+            onPointerUp={() => setIsPaused(false)}
+            onPointerLeave={() => setIsPaused(false)}
+            onPointerCancel={() => setIsPaused(false)}
+          >
+            <img
+              src={activeStory.photoPath}
+              alt={activeStory.caption || activeStory.date}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+                display: 'block',
+                pointerEvents: 'none'
+              }}
+            />
+
+            {/* Left tap = previous, Right tap = next */}
+            <div
+              onClick={goPrevStory}
+              style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: '35%',
+                zIndex: 2
+              }}
+            />
+            <div
+              onClick={goNextStory}
+              style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: '65%',
+                zIndex: 2
+              }}
+            />
+          </div>
+
+          {/* Caption + Open day button */}
+          <div
+            style={{
+              padding: '14px 16px 22px',
+              background:
+                'linear-gradient(to top, rgba(26, 20, 18, 0.92), rgba(26, 20, 18, 0))',
+              color: '#fffaf5',
+              zIndex: 3,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'space-between',
+              gap: 12
+            }}
+          >
+            <p
+              style={{
+                margin: 0,
+                fontSize: 14,
+                lineHeight: 1.4,
+                fontFamily: 'Georgia, serif'
+              }}
+            >
+              {activeStory.caption || ''}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setStoryOpen(false);
+                onSelectDate(activeStory.date);
+              }}
+              style={{
+                flexShrink: 0,
+                background: 'rgba(255, 250, 245, 0.18)',
+                border: '1px solid rgba(255, 250, 245, 0.35)',
+                color: '#fffaf5',
+                borderRadius: 999,
+                padding: '6px 12px',
+                fontSize: 12,
+                cursor: 'pointer'
+              }}
+            >
+              Open day
+            </button>
+          </div>
+        </div>
       )}
     </section>
   );
