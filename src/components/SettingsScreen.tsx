@@ -167,37 +167,46 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     onMoodsChanged();
   };
 
+  const buildBackupJson = async () => {
+    const entries = await getAllEntries();
+    const backup = {
+      app: 'Petal Days',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      themeId,
+      settings,
+      moods,
+      entries
+    };
+    return { json: JSON.stringify(backup), count: entries.length };
+  };
+
   const handleExportBackup = async () => {
     try {
-      const entries = await getAllEntries();
-      const backup = {
-        app: 'Petal Days',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        themeId,
-        settings,
-        moods,
-        entries
-      };
-
-      const json = JSON.stringify(backup);
+      const { json, count } = await buildBackupJson();
       const dateStr = new Date().toISOString().slice(0, 10);
       const fileName = `petal-days-backup-${dateStr}.json`;
       const blob = new Blob([json], { type: 'application/json' });
       const file = new File([blob], fileName, { type: 'application/json' });
 
+      // 1. Try native share sheet (works on newer Android WebViews)
       if (
         typeof navigator.canShare === 'function' &&
         navigator.canShare({ files: [file] })
       ) {
-        await navigator.share({
-          files: [file],
-          title: 'Petal Days Backup'
-        });
-        setNotice(`Backup ready (${entries.length} entries).`);
-        return;
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'Petal Days Backup'
+          });
+          setNotice(`Backup ready (${count} entries).`);
+          return;
+        } catch (err) {
+          if ((err as Error)?.name === 'AbortError') return;
+        }
       }
 
+      // 2. Fallback file download
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -206,9 +215,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       link.click();
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setNotice(`Backup exported (${entries.length} entries).`);
+      setNotice(`Backup triggered (${count} entries). If no file appeared, tap "Copy backup".`);
+    } catch (err) {
+      setNotice(`Export failed: ${(err as Error)?.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleCopyBackup = async () => {
+    try {
+      const { json, count } = await buildBackupJson();
+      await navigator.clipboard.writeText(json);
+      setNotice(`Copied backup (${count} entries). Paste into Notes or a .json file.`);
     } catch {
-      setNotice('Could not export backup.');
+      setNotice('Could not copy backup to clipboard.');
     }
   };
 
@@ -456,9 +475,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <p className="subtitle" style={{ marginTop: 0, marginBottom: 10 }}>
           Save all your photos, notes, and moods into one file so you can restore them anytime.
         </p>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button type="button" className="btn-pill" onClick={handleExportBackup}>
             Export backup
+          </button>
+          <button type="button" className="btn-pill soft" onClick={handleCopyBackup}>
+            Copy backup
           </button>
           <button
             type="button"
