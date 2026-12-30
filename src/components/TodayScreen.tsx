@@ -27,16 +27,6 @@ const getTodayKey = (): string => {
   return `${y}-${m}-${d}`;
 };
 
-const shiftDateKey = (key: string, days: number): string => {
-  const [y, m, d] = key.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() + days);
-  const ny = dt.getFullYear();
-  const nm = String(dt.getMonth() + 1).padStart(2, '0');
-  const nd = String(dt.getDate()).padStart(2, '0');
-  return `${ny}-${nm}-${nd}`;
-};
-
 export const TodayScreen: React.FC<TodayScreenProps> = ({
   dateKey,
   moods,
@@ -54,7 +44,6 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const [bloomKey, setBloomKey] = useState(0);
   const [statusMsg, setStatusMsg] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dateInputRef = useRef<HTMLInputElement>(null);
 
   const todayKey = getTodayKey();
   const isToday = activeDate === todayKey;
@@ -186,120 +175,38 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     onSaved();
   };
 
-  const openDatePicker = () => {
-    const el = dateInputRef.current;
-    if (!el) return;
-    if (typeof el.showPicker === 'function') {
-      el.showPicker();
-    } else {
-      el.click();
-    }
-  };
-
   return (
     <section>
-      {/* Date Navigation Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginBottom: 4
-        }}
-      >
-        <button
-          type="button"
-          className="btn-pill soft"
-          onClick={() => changeDate(shiftDateKey(activeDate, -1))}
-          aria-label="Previous day"
-          style={{ padding: '6px 12px', fontSize: 16, lineHeight: 1 }}
-        >
-          ‹
-        </button>
-
-        <div style={{ position: 'relative', textAlign: 'center', flex: 1 }}>
-          <button
-            type="button"
-            onClick={openDatePicker}
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: '2px 8px',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6
-            }}
-            title="Pick a date"
-          >
-            <h1 className="heading" style={{ margin: 0 }}>
-              {formatDisplayDate(activeDate)}
-            </h1>
-            <span style={{ fontSize: 13, color: '#7a7065' }}>▾</span>
-          </button>
-
-          <input
-            ref={dateInputRef}
-            type="date"
-            value={activeDate}
-            max={todayKey}
-            onChange={(e) => changeDate(e.target.value)}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              opacity: 0,
-              pointerEvents: 'none',
-              width: '100%',
-              height: '100%'
-            }}
-            aria-label="Choose date"
-          />
-        </div>
-
-        <button
-          type="button"
-          className="btn-pill soft"
-          onClick={() => changeDate(shiftDateKey(activeDate, 1))}
-          disabled={isToday}
-          aria-label="Next day"
+      {/* Only show date + Back to Today pill when viewing an older day from Garden/Memories */}
+      {!isToday && (
+        <div
           style={{
-            padding: '6px 12px',
-            fontSize: 16,
-            lineHeight: 1,
-            opacity: isToday ? 0.35 : 1,
-            cursor: isToday ? 'default' : 'pointer'
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            marginBottom: 12
           }}
         >
-          ›
-        </button>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          marginBottom: 8
-        }}
-      >
-        <p className="subtitle" style={{ margin: 0 }}>
-          {isToday
-            ? 'Pick a mood to plant its flower'
-            : 'Viewing a past day'}
-        </p>
-        {!isToday && (
+          <span
+            style={{
+              fontSize: 15,
+              fontWeight: 600,
+              color: '#4a3b30'
+            }}
+          >
+            {formatDisplayDate(activeDate)}
+          </span>
           <button
             type="button"
             className="btn-pill soft"
             onClick={() => changeDate(todayKey)}
-            style={{ fontSize: 11, padding: '3px 9px' }}
+            style={{ fontSize: 12, padding: '4px 10px' }}
           >
-            Back to Today
+            ← Back to Today
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="today-stage">
         <div
