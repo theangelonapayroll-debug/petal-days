@@ -14,38 +14,20 @@ interface GardenScreenProps {
   onSelectDate: (dateKey: string) => void;
 }
 
-interface SoilSegment {
-  y: number;     // vertical center in image %
-  left: number;  // left soil edge in image %
-  right: number; // right soil edge in image %
-}
+const SLOT_SIZE = 7.9; // % of container width
 
-// Set to false once you have calibrated and pasted SOIL_SEGMENTS
-const SHOW_CALIBRATE_BUTTON = true;
-
-const SEGMENT_LABELS = [
-  'Row 1 (Left lobe)',
-  'Row 1 (Right lobe)',
-  'Row 2',
-  'Row 3',
-  'Row 4',
-  'Row 5',
-  'Row 6 (Bottom tip)'
+// Soil segments (y is % of height; left and right are % of width)
+const SOIL_SEGMENTS = [
+  { y: 50.6, left: 18.6, right: 38.1 }, // row 1, left lobe
+  { y: 50.6, left: 61.6, right: 80.9 }, // row 1, right lobe
+  { y: 55.2, left: 12.8, right: 87.1 }, // row 2
+  { y: 59.9, left: 13.2, right: 86.7 }, // row 3
+  { y: 64.5, left: 21.4, right: 78.4 }, // row 4
+  { y: 69.2, left: 29.7, right: 70.0 }, // row 5
+  { y: 73.8, left: 38.4, right: 61.4 }  // row 6, bottom tip
 ];
 
-// Soil edges in image %: [row1-left, row1-right, row2, row3, row4, row5, row6]
-// Use Calibrate mode to capture exact values for your courtyard-bg.webp
-const SOIL_SEGMENTS: SoilSegment[] = [
-  { y: 45.5, left: 20.5, right: 41.5 }, // Row 1 (Left lobe)
-  { y: 45.5, left: 58.5, right: 79.5 }, // Row 1 (Right lobe)
-  { y: 52.0, left: 16.0, right: 84.0 }, // Row 2
-  { y: 58.5, left: 17.0, right: 83.0 }, // Row 3
-  { y: 65.0, left: 22.0, right: 78.0 }, // Row 4
-  { y: 71.5, left: 30.0, right: 70.0 }, // Row 5
-  { y: 78.0, left: 44.0, right: 56.0 }  // Row 6 (Bottom tip)
-];
-
-// Slots per segment for each month length
+// Dates per segment, in order, for each month length
 const getSegmentCounts = (daysInMonth: number): number[] => {
   if (daysInMonth === 31) return [2, 2, 7, 7, 7, 5, 1];
   if (daysInMonth === 30) return [2, 2, 7, 7, 7, 4, 1];
@@ -66,15 +48,6 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
   const [entriesMap, setEntriesMap] = useState<Record<string, DiaryEntry>>({});
   const [notice, setNotice] = useState<string>('');
 
-  // Track the image's real aspect ratio so % coordinates stay locked to pixels
-  const [imgAspect, setImgAspect] = useState<number>(9 / 16);
-
-  // Calibrate mode state
-  const [calibrating, setCalibrating] = useState(false);
-  const [tapPoints, setTapPoints] = useState<Array<{ x: number; y: number }>>([]);
-  const [segments, setSegments] = useState<SoilSegment[]>(SOIL_SEGMENTS);
-  const [calibratedCode, setCalibratedCode] = useState<string>('');
-
   useEffect(() => {
     getAllEntries().then((list) => {
       const map: Record<string, DiaryEntry> = {};
@@ -91,38 +64,8 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
 
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
-  // Compute uniform square slot size (% of container width) that fits the tightest row
-  const { heartPlots, slotSizePct } = useMemo(() => {
+  const heartPlots = useMemo(() => {
     const counts = getSegmentCounts(daysInMonth);
-
-    // Find tightest horizontal step across all segments
-    let maxSlotWidthPct = 14;
-    segments.forEach((seg, idx) => {
-      const count = counts[idx];
-      if (count <= 0) return;
-      const span = Math.max(2, seg.right - seg.left);
-      const fit = span / count;
-      if (fit < maxSlotWidthPct) {
-        maxSlotWidthPct = fit;
-      }
-    });
-
-    // Also constrain vertically so rows don't overlap (convert height % -> width % via imgAspect)
-    const uniqueYs = [segments[0].y, segments[2].y, segments[3].y, segments[4].y, segments[5].y, segments[6].y];
-    let minRowGapYPct = 100;
-    for (let i = 1; i < uniqueYs.length; i++) {
-      const gap = Math.abs(uniqueYs[i] - uniqueYs[i - 1]);
-      if (gap > 0 && gap < minRowGapYPct) {
-        minRowGapYPct = gap;
-      }
-    }
-    const maxSlotFromHeightPct = minRowGapYPct / imgAspect;
-
-    const finalSlotSizePct = Math.max(
-      4,
-      Math.min(maxSlotWidthPct, maxSlotFromHeightPct) * 0.92
-    );
-
     const plots: Array<{
       day: number;
       dateKey: string;
@@ -131,36 +74,29 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
     }> = [];
 
     let dayCounter = 1;
-    segments.forEach((seg, segIdx) => {
-      const count = counts[segIdx];
-      if (count <= 0) return;
+    SOIL_SEGMENTS.forEach((seg, segIdx) => {
+      const n = counts[segIdx];
+      const pitch =
+        n > 1
+          ? Math.min((seg.right - seg.left - SLOT_SIZE) / (n - 1), SLOT_SIZE * 1.25)
+          : 0;
+      const firstX = (seg.left + seg.right) / 2 - (pitch * (n - 1)) / 2;
 
-      const centerX = (seg.left + seg.right) / 2;
-      const span = Math.max(0, seg.right - seg.left);
-
-      // For short rows, use the uniform slot step and keep them centered
-      const step =
-        count === 1
-          ? 0
-          : Math.min(span / count, finalSlotSizePct * 1.15);
-      const groupWidth = step * (count - 1);
-      const startX = centerX - groupWidth / 2;
-
-      for (let i = 0; i < count; i++) {
+      for (let k = 0; k < n; k++) {
         if (dayCounter > daysInMonth) break;
         const dt = new Date(viewYear, viewMonth, dayCounter);
         plots.push({
           day: dayCounter,
           dateKey: formatDateKey(dt),
-          x: startX + i * step,
+          x: firstX + k * pitch,
           y: seg.y
         });
         dayCounter++;
       }
     });
 
-    return { heartPlots: plots, slotSizePct: finalSlotSizePct };
-  }, [viewYear, viewMonth, daysInMonth, segments, imgAspect]);
+    return plots;
+  }, [viewYear, viewMonth, daysInMonth]);
 
   const bloomingCount = useMemo(() => {
     const prefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
@@ -188,7 +124,6 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
   };
 
   const handleSpotClick = (dateKey: string) => {
-    if (calibrating) return;
     if (dateKey > todayKey) {
       setNotice('That day hasn’t arrived yet.');
       return;
@@ -201,54 +136,6 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
     onSelectDate(dateKey);
   };
 
-  const startCalibrate = () => {
-    setCalibrating(true);
-    setTapPoints([]);
-    setCalibratedCode('');
-  };
-
-  const cancelCalibrate = () => {
-    setCalibrating(false);
-    setTapPoints([]);
-  };
-
-  const handleImageTap = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!calibrating || tapPoints.length >= 14) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(1));
-    const y = Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(1));
-
-    const next = [...tapPoints, { x, y }];
-    setTapPoints(next);
-
-    if (next.length === 14) {
-      const built: SoilSegment[] = [];
-      for (let i = 0; i < 7; i++) {
-        const p1 = next[i * 2];
-        const p2 = next[i * 2 + 1];
-        const left = Math.min(p1.x, p2.x);
-        const right = Math.max(p1.x, p2.x);
-        const avgY = Number(((p1.y + p2.y) / 2).toFixed(1));
-        built.push({ y: avgY, left, right });
-      }
-      setSegments(built);
-      setCalibrating(false);
-
-      const snippet = [
-        'const SOIL_SEGMENTS: SoilSegment[] = [',
-        ...built.map(
-          (s, i) =>
-            `  { y: ${s.y}, left: ${s.left}, right: ${s.right} }, // ${SEGMENT_LABELS[i]}`
-        ),
-        '];'
-      ].join('\n');
-      setCalibratedCode(snippet);
-    }
-  };
-
-  const nextSegIndex = Math.floor(tapPoints.length / 2);
-  const nextEdgeLabel = tapPoints.length % 2 === 0 ? 'LEFT' : 'RIGHT';
-
   return (
     <section>
       <div className="garden-header">
@@ -258,24 +145,7 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
             {bloomingCount} {bloomingCount === 1 ? 'flower is' : 'flowers are'} blooming
           </p>
         </div>
-        <div className="garden-arrows" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          {SHOW_CALIBRATE_BUTTON && (
-            <button
-              type="button"
-              onClick={calibrating ? cancelCalibrate : startCalibrate}
-              style={{
-                fontSize: 12,
-                padding: '6px 10px',
-                borderRadius: 999,
-                border: '1px solid #d9cbb8',
-                background: calibrating ? '#7a4a78' : '#fffaf5',
-                color: calibrating ? '#fffaf5' : '#4a3b30',
-                cursor: 'pointer'
-              }}
-            >
-              {calibrating ? 'Cancel' : 'Calibrate'}
-            </button>
-          )}
+        <div className="garden-arrows">
           <button
             type="button"
             className="arrow-btn"
@@ -295,136 +165,43 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
         </div>
       </div>
 
-      {calibrating && (
-        <p
-          className="subtitle"
-          style={{
-            marginTop: 0,
-            marginBottom: 8,
-            fontWeight: 600,
-            color: '#7a4a78'
-          }}
-        >
-          Tap {tapPoints.length + 1}/14: <strong>{nextEdgeLabel}</strong> soil edge of{' '}
-          {SEGMENT_LABELS[nextSegIndex]}
-        </p>
-      )}
-
-      {notice && !calibrating && (
+      {notice && (
         <p className="subtitle" style={{ marginTop: 0, marginBottom: 10 }}>
           {notice}
         </p>
       )}
 
-      {calibratedCode && (
-        <div
-          style={{
-            marginBottom: 10,
-            padding: 10,
-            borderRadius: 12,
-            background: '#fffaf5',
-            border: '1px solid #d9cbb8'
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 6
-            }}
-          >
-            <strong style={{ fontSize: 12, color: '#4a3b30' }}>
-              Paste into GardenScreen.tsx:
-            </strong>
-            <button
-              type="button"
-              onClick={() => navigator.clipboard?.writeText(calibratedCode)}
-              style={{
-                fontSize: 11,
-                padding: '4px 8px',
-                borderRadius: 6,
-                border: '1px solid #d9cbb8',
-                background: '#f6e8ea',
-                cursor: 'pointer'
-              }}
-            >
-              Copy
-            </button>
-          </div>
-          <pre
-            style={{
-              margin: 0,
-              fontSize: 10,
-              overflowX: 'auto',
-              whiteSpace: 'pre',
-              color: '#4a3b30'
-            }}
-          >
-            {calibratedCode}
-          </pre>
-        </div>
-      )}
-
-      {/* Cozy Courtyard Canvas matched to the image's exact natural aspect ratio */}
+      {/* Cozy Courtyard Canvas (exact 9:16 with no padding) */}
       <div
-        onClick={handleImageTap}
         style={{
           position: 'relative',
           width: '100%',
-          aspectRatio: `${imgAspect}`,
+          aspectRatio: '9 / 16',
+          padding: 0,
           borderRadius: 22,
           backgroundColor: '#f6e8ea',
           boxShadow:
             'inset 0 2px 10px rgba(74, 59, 48, 0.14), 0 8px 22px rgba(74, 59, 48, 0.14)',
           border: '3px solid #d9cbb8',
           overflow: 'hidden',
-          cursor: calibrating ? 'crosshair' : 'default'
+          boxSizing: 'border-box'
         }}
       >
         <img
           src={`${import.meta.env.BASE_URL}courtyard-bg.webp`}
           alt="Garden courtyard"
           loading="eager"
-          onLoad={(e) => {
-            const img = e.currentTarget;
-            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-              setImgAspect(img.naturalWidth / img.naturalHeight);
-            }
-          }}
           style={{
             position: 'absolute',
             inset: 0,
             width: '100%',
             height: '100%',
-            objectFit: 'contain',
-            pointerEvents: 'none',
-            userSelect: 'none'
+            objectFit: 'cover',
+            pointerEvents: 'none'
           }}
         />
 
-        {/* Visual markers for tapped calibration points */}
-        {calibrating &&
-          tapPoints.map((pt, i) => (
-            <span
-              key={i}
-              style={{
-                position: 'absolute',
-                left: `${pt.x}%`,
-                top: `${pt.y}%`,
-                width: 10,
-                height: 10,
-                borderRadius: '50%',
-                background: '#ff3b30',
-                border: '2px solid #fff',
-                transform: 'translate(-50%, -50%)',
-                pointerEvents: 'none',
-                zIndex: 20
-              }}
-            />
-          ))}
-
-        {/* Absolutely positioned square slots centered on their (x, y) soil coordinates */}
+        {/* Absolutely positioned square slots centered on (x, y) */}
         {heartPlots.map((plot) => {
           const entry = entriesMap[plot.dateKey];
           const isFuture = plot.dateKey > todayKey;
@@ -444,9 +221,12 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
                 position: 'absolute',
                 left: `${plot.x}%`,
                 top: `${plot.y}%`,
-                width: `${slotSizePct}%`,
-                aspectRatio: '1 / 1',
+                width: `${SLOT_SIZE}%`,
+                aspectRatio: '1',
                 transform: 'translate(-50%, -50%)',
+                padding: 0,
+                minWidth: 0,
+                boxSizing: 'border-box',
                 border: isToday
                   ? '2px solid #fffaf5'
                   : '1px solid transparent',
@@ -457,13 +237,11 @@ export const GardenScreen: React.FC<GardenScreenProps> = ({
                 boxShadow: isToday
                   ? '0 0 0 2px rgba(122, 74, 120, 0.45)'
                   : 'none',
-                padding: 0,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: calibrating ? 'crosshair' : 'pointer',
-                pointerEvents: calibrating ? 'none' : 'auto',
+                cursor: 'pointer',
                 opacity: isFuture ? 0.65 : 1,
                 overflow: 'visible'
               }}
