@@ -13,15 +13,6 @@ type MemoriesView = 'timeline' | 'scrapbook';
 
 const APK_RELEASE_URL =
   'https://github.com/theangelonapayroll-debug/petal-days/releases/latest';
-const PIN_STORAGE_KEY = 'petal-days-pin-hash';
-
-export async function hashPin(pin: string): Promise<string> {
-  const data = new TextEncoder().encode(`petal-days:${pin}`);
-  const buffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(buffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('today');
@@ -29,13 +20,6 @@ export default function App() {
   const [dateKey, setDateKey] = useState<string>(formatDateKey(new Date()));
   const [moods, setMoods] = useState<Mood[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
-
-  // App lock state
-  const [isLocked, setIsLocked] = useState<boolean>(
-    () => Boolean(localStorage.getItem(PIN_STORAGE_KEY))
-  );
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
 
   const isWeb = !Capacitor.isNativePlatform();
 
@@ -47,136 +31,6 @@ export default function App() {
   useEffect(() => {
     loadMoods();
   }, [loadMoods]);
-
-  // Re-lock when app comes back from background (if PIN is enabled)
-  useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && localStorage.getItem(PIN_STORAGE_KEY)) {
-        setIsLocked(true);
-        setPinInput('');
-        setPinError('');
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, []);
-
-  const handlePinDigit = async (digit: string) => {
-    if (pinInput.length >= 4) return;
-    const next = pinInput + digit;
-    setPinInput(next);
-    setPinError('');
-
-    if (next.length === 4) {
-      const storedHash = localStorage.getItem(PIN_STORAGE_KEY);
-      const inputHash = await hashPin(next);
-      if (inputHash === storedHash) {
-        setIsLocked(false);
-        setPinInput('');
-        setPinError('');
-      } else {
-        setPinError('Incorrect PIN. Try again.');
-        setTimeout(() => setPinInput(''), 250);
-      }
-    }
-  };
-
-  if (isLocked) {
-    return (
-      <div
-        className="app-shell"
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 24,
-          textAlign: 'center'
-        }}
-      >
-        <div style={{ fontSize: 36, marginBottom: 8 }}>🔒</div>
-        <h1 className="heading" style={{ marginBottom: 4 }}>
-          Petal Days
-        </h1>
-        <p className="subtitle" style={{ marginBottom: 20 }}>
-          Enter your 4-digit PIN to unlock
-        </p>
-
-        {/* PIN dots */}
-        <div style={{ display: 'flex', gap: 14, marginBottom: 12 }}>
-          {[0, 1, 2, 3].map((i) => (
-            <span
-              key={i}
-              style={{
-                width: 14,
-                height: 14,
-                borderRadius: '50%',
-                backgroundColor:
-                  i < pinInput.length ? 'var(--accent, #4a3b30)' : 'transparent',
-                border: '2px solid var(--accent, #4a3b30)',
-                transition: 'background-color 120ms ease'
-              }}
-            />
-          ))}
-        </div>
-
-        <p
-          style={{
-            minHeight: 18,
-            fontSize: 12,
-            color: '#b84b4b',
-            margin: '0 0 18px'
-          }}
-        >
-          {pinError}
-        </p>
-
-        {/* Number pad */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 68px)',
-            gap: 12
-          }}
-        >
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(
-            (key, idx) =>
-              key === '' ? (
-                <div key={idx} />
-              ) : (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    if (key === '⌫') {
-                      setPinInput((p) => p.slice(0, -1));
-                      setPinError('');
-                    } else {
-                      handlePinDigit(key);
-                    }
-                  }}
-                  style={{
-                    width: 68,
-                    height: 68,
-                    borderRadius: '50%',
-                    border: '1px solid #dfd5c7',
-                    backgroundColor: 'rgba(255, 250, 245, 0.95)',
-                    color: '#4a3b30',
-                    fontSize: key === '⌫' ? 20 : 22,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 6px rgba(74, 59, 48, 0.08)'
-                  }}
-                >
-                  {key}
-                </button>
-              )
-          )}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="app-shell">
