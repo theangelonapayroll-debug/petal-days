@@ -7,8 +7,7 @@ import {
   Mood,
   POLAROID_FRAMES,
   PlacedSticker,
-  STICKERS,
-  formatDisplayDate
+  STICKERS
 } from '../types';
 import { Flower } from './Flower.tsx';
 
@@ -25,6 +24,15 @@ const getTodayKey = (): string => {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+};
+
+const getDayAndMonth = (key: string): { day: number; month: string } => {
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return {
+    day: dt.getDate(),
+    month: dt.toLocaleDateString('en-GB', { month: 'long' })
+  };
 };
 
 export const TodayScreen: React.FC<TodayScreenProps> = ({
@@ -44,9 +52,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const [bloomKey, setBloomKey] = useState(0);
   const [statusMsg, setStatusMsg] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const captionRef = useRef<HTMLTextAreaElement>(null);
 
   const todayKey = getTodayKey();
   const isToday = activeDate === todayKey;
+  const { day: displayDay, month: displayMonth } = getDayAndMonth(activeDate);
 
   const visibleMoods = moods.filter((m) => !m.hidden);
   const activeMood =
@@ -63,6 +73,13 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     setActiveDate(nextKey);
     onDateChange?.(nextKey);
   };
+
+  useEffect(() => {
+    const el = captionRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [caption]);
 
   useEffect(() => {
     let active = true;
@@ -177,37 +194,6 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
   return (
     <section>
-      {/* Only show date + Back to Today pill when viewing an older day from Garden/Memories */}
-      {!isToday && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            marginBottom: 12
-          }}
-        >
-          <span
-            style={{
-              fontSize: 15,
-              fontWeight: 600,
-              color: '#4a3b30'
-            }}
-          >
-            {formatDisplayDate(activeDate)}
-          </span>
-          <button
-            type="button"
-            className="btn-pill soft"
-            onClick={() => changeDate(todayKey)}
-            style={{ fontSize: 12, padding: '4px 10px' }}
-          >
-            ← Back to Today
-          </button>
-        </div>
-      )}
-
       <div className="today-stage">
         <div
           className="polaroid"
@@ -266,27 +252,38 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                 ))}
               </>
             ) : (
-              <>
-                <div className="photo-placeholder-text">
-                  {isToday ? 'Add today’s photo' : 'Add a photo for this day'}
-                </div>
-                <div className="photo-actions">
-                  <button
-                    type="button"
-                    className="btn-pill"
-                    onClick={() => pickWithCapacitor(CameraSource.Camera)}
-                  >
-                    Camera
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-pill soft"
-                    onClick={() => pickWithCapacitor(CameraSource.Photos)}
-                  >
-                    Gallery
-                  </button>
-                </div>
-              </>
+              <button
+                type="button"
+                onClick={() => pickWithCapacitor(CameraSource.Prompt)}
+                aria-label={isToday ? 'Add today’s photo' : 'Add a photo for this day'}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 0
+                }}
+              >
+                <svg
+                  width="38"
+                  height="38"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#7b4e7c"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+              </button>
             )}
           </div>
 
@@ -309,13 +306,22 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </div>
           )}
 
-          <input
+          <textarea
+            ref={captionRef}
             className="caption-input"
-            type="text"
+            rows={1}
             placeholder="write a little something..."
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
-            style={{ color: activeFrame.textColor }}
+            style={{
+              color: activeFrame.textColor,
+              width: '100%',
+              resize: 'none',
+              overflow: 'hidden',
+              lineHeight: 1.4,
+              fontFamily: 'inherit',
+              boxSizing: 'border-box'
+            }}
           />
           <input
             ref={fileInputRef}
@@ -326,19 +332,76 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           />
         </div>
 
-        <div className="plant-pot">
-          <div key={bloomKey} style={{ marginBottom: -8, zIndex: 1 }}>
-            <Flower
-              type={activeMood.flower}
-              color={activeMood.color}
-              size={76}
-              withStem
-              stemHeight={108}
-              animate={bloomKey > 0}
-              sway
-            />
+        {/* Right column: Stacked date directly above the flower pot */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            alignSelf: 'stretch'
+          }}
+        >
+          <div
+            style={{
+              textAlign: 'center',
+              marginTop: 14,
+              userSelect: 'none'
+            }}
+          >
+            <div
+              style={{
+                fontFamily: 'Georgia, "Times New Roman", serif',
+                fontSize: 42,
+                fontWeight: 700,
+                lineHeight: 0.95,
+                color: '#6d3e6e'
+              }}
+            >
+              {displayDay}
+            </div>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 500,
+                color: '#8a6b88',
+                marginTop: 3,
+                letterSpacing: '0.02em'
+              }}
+            >
+              {displayMonth}
+            </div>
+            {!isToday && (
+              <button
+                type="button"
+                className="btn-pill soft"
+                onClick={() => changeDate(todayKey)}
+                style={{
+                  fontSize: 10,
+                  padding: '3px 8px',
+                  marginTop: 6,
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                ← Today
+              </button>
+            )}
           </div>
-          <div className="soil-mound" />
+
+          <div className="plant-pot">
+            <div key={bloomKey} style={{ marginBottom: -8, zIndex: 1 }}>
+              <Flower
+                type={activeMood.flower}
+                color={activeMood.color}
+                size={76}
+                withStem
+                stemHeight={108}
+                animate={bloomKey > 0}
+                sway
+              />
+            </div>
+            <div className="soil-mound" />
+          </div>
         </div>
       </div>
 
