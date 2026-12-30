@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { getSettings, saveMood, saveSettings } from '../db';
-import { AppSettings, FlowerType, Mood } from '../types';
+import { getAllEntries, getSettings, saveEntry, saveMood, saveSettings } from '../db';
+import { AppSettings, DiaryEntry, FlowerType, Mood } from '../types';
 import { Flower } from './Flower';
 
 const FLOWER_OPTIONS: FlowerType[] = [
@@ -28,6 +28,13 @@ const COLOR_OPTIONS = [
   '#E05A4F'  // poppy red
 ];
 
+const APP_THEMES = [
+  { id: 'blush', name: 'Blush Cream', bg: '#FBE3E4', card: '#FFFAF5', accent: '#4A3B30' },
+  { id: 'sage', name: 'Sage Garden', bg: '#E7EFE6', card: '#FAFBF8', accent: '#364538' },
+  { id: 'terracotta', name: 'Terracotta', bg: '#F6E5DA', card: '#FFF9F4', accent: '#54382A' },
+  { id: 'lavender', name: 'Lavender', bg: '#EDE8F5', card: '#FCF9FF', accent: '#413652' }
+];
+
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
@@ -45,6 +52,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     reminderTime: '20:00'
   });
   const [notice, setNotice] = useState('');
+  const [themeId, setThemeId] = useState(
+    () => localStorage.getItem('petal-days-theme') || 'blush'
+  );
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Mood form state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -55,6 +66,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   useEffect(() => {
     getSettings().then(setSettings);
   }, []);
+
+  useEffect(() => {
+    const theme = APP_THEMES.find((t) => t.id === themeId) ?? APP_THEMES[0];
+    document.documentElement.style.setProperty('--bg', theme.bg);
+    document.documentElement.style.setProperty('--card', theme.card);
+    document.documentElement.style.setProperty('--accent', theme.accent);
+    document.body.style.backgroundColor = theme.bg;
+    localStorage.setItem('petal-days-theme', theme.id);
+  }, [themeId]);
 
   const [selectedHour = '20', selectedMinute = '00'] = settings.reminderTime.split(':');
 
@@ -147,6 +167,92 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     onMoodsChanged();
   };
 
+  const handleExportBackup = async () => {
+    try {
+      const entries = await getAllEntries();
+      const backup = {
+        app: 'Petal Days',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        themeId,
+        settings,
+        moods,
+        entries
+      };
+
+      const json = JSON.stringify(backup);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `petal-days-backup-${dateStr}.json`;
+      const blob = new Blob([json], { type: 'application/json' });
+      const file = new File([blob], fileName, { type: 'application/json' });
+
+      if (
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({
+          files: [file],
+          title: 'Petal Days Backup'
+        });
+        setNotice(`Backup ready (${entries.length} entries).`);
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice(`Backup exported (${entries.length} entries).`);
+    } catch {
+      setNotice('Could not export backup.');
+    }
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+
+      if (data.app !== 'Petal Days' || !Array.isArray(data.entries)) {
+        setNotice('That file is not a valid Petal Days backup.');
+        return;
+      }
+
+      if (Array.isArray(data.moods)) {
+        for (const m of data.moods as Mood[]) {
+          await saveMood(m);
+        }
+      }
+
+      for (const entry of data.entries as DiaryEntry[]) {
+        await saveEntry(entry);
+      }
+
+      if (data.settings) {
+        setSettings(data.settings);
+        await saveSettings(data.settings);
+      }
+
+      if (typeof data.themeId === 'string') {
+        setThemeId(data.themeId);
+      }
+
+      onMoodsChanged();
+      setNotice(`Restored ${data.entries.length} entries successfully.`);
+    } catch {
+      setNotice('Could not read backup file.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   return (
     <section>
       <h1 className="heading">Settings</h1>
@@ -157,6 +263,57 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {notice}
         </p>
       )}
+
+      {/* Theme Picker */}
+      <div className="settings-card">
+        <h2 className="card-title">Theme</h2>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, 1fr)',
+            gap: 8
+          }}
+        >
+          {APP_THEMES.map((t) => {
+            const active = t.id === themeId;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setThemeId(t.id);
+                  setNotice(`Theme set to ${t.name}.`);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  border: active ? `2px solid ${t.accent}` : '1px solid #dfd5c7',
+                  backgroundColor: t.card,
+                  color: t.accent,
+                  fontSize: 13,
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer'
+                }}
+              >
+                <span
+                  style={{
+                    width: 16,
+                    height: 16,
+                    borderRadius: '50%',
+                    backgroundColor: t.bg,
+                    border: `1.5px solid ${t.accent}`,
+                    flexShrink: 0
+                  }}
+                />
+                <span>{t.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Daily Reminder */}
       <div className="settings-card">
@@ -290,6 +447,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Offline Backup & Restore */}
+      <div className="settings-card">
+        <h2 className="card-title">Offline backup & restore</h2>
+        <p className="subtitle" style={{ marginTop: 0, marginBottom: 10 }}>
+          Save all your photos, notes, and moods into one file so you can restore them anytime.
+        </p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn-pill" onClick={handleExportBackup}>
+            Export backup
+          </button>
+          <button
+            type="button"
+            className="btn-pill soft"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Restore backup
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportBackup}
+            style={{ display: 'none' }}
+          />
         </div>
       </div>
 
