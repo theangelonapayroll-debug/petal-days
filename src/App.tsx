@@ -79,181 +79,185 @@ export default function App() {
         </div>
       )}
 
-      {/* Top bar with Settings gear icon */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 6
-        }}
-      >
+      {/* Relative container so the gear icon floats cleanly in the top-right corner */}
+      <div style={{ position: 'relative' }}>
         {tab === 'settings' ? (
-          <button
-            type="button"
-            onClick={() => setTab(prevTab)}
-            className="btn-pill"
-            style={{
-              fontSize: 13,
-              padding: '5px 12px',
-              cursor: 'pointer'
-            }}
-          >
-            ← Back
-          </button>
-        ) : (
-          <span />
-        )}
-
-        <button
-          type="button"
-          onClick={openSettings}
-          aria-label={tab === 'settings' ? 'Close settings' : 'Open settings'}
-          title="Settings"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: '50%',
-            border: '1px solid #e6dfd3',
-            backgroundColor:
-              tab === 'settings' ? '#f2e6d8' : 'rgba(255, 250, 245, 0.92)',
-            color: '#4a3b30',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            boxShadow: '0 2px 6px rgba(74, 59, 48, 0.08)'
-          }}
-        >
-          <svg
-            width="19"
-            height="19"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="3.2" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-        </button>
-      </div>
-
-      {tab === 'today' && (
-        <TodayScreen
-          dateKey={dateKey}
-          moods={moods}
-          onDateChange={setDateKey}
-          onSaved={() => setRefreshTick((t) => t + 1)}
-        />
-      )}
-
-      {tab === 'garden' && (
-        <GardenScreen
-          moods={moods}
-          refreshTick={refreshTick}
-          onSelectDate={(selected) => {
-            setDateKey(selected);
-            setTab('today');
-          }}
-        />
-      )}
-
-      {tab === 'memories' && (
-        <div>
-          {/* Timeline | Scrapbook segmented toggle */}
           <div
-            role="tablist"
-            aria-label="Memories view"
             style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: 4,
-              padding: 4,
-              marginBottom: 14,
-              borderRadius: 999,
-              backgroundColor: 'rgba(232, 223, 210, 0.7)',
-              border: '1px solid #e2d8ca'
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 10
             }}
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={memoriesView === 'timeline'}
-              onClick={() => setMemoriesView('timeline')}
+              onClick={() => setTab(prevTab)}
+              className="btn-pill"
               style={{
-                border: 'none',
-                borderRadius: 999,
-                padding: '7px 12px',
                 fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-                backgroundColor:
-                  memoriesView === 'timeline' ? '#fffaf5' : 'transparent',
-                color: memoriesView === 'timeline' ? '#4a3b30' : '#7a6a5c',
-                boxShadow:
-                  memoriesView === 'timeline'
-                    ? '0 2px 6px rgba(74, 59, 48, 0.1)'
-                    : 'none',
-                transition: 'background-color 150ms ease, color 150ms ease'
+                padding: '5px 12px',
+                cursor: 'pointer'
               }}
             >
-              Timeline
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={memoriesView === 'scrapbook'}
-              onClick={() => setMemoriesView('scrapbook')}
-              style={{
-                border: 'none',
-                borderRadius: 999,
-                padding: '7px 12px',
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-                backgroundColor:
-                  memoriesView === 'scrapbook' ? '#fffaf5' : 'transparent',
-                color: memoriesView === 'scrapbook' ? '#4a3b30' : '#7a6a5c',
-                boxShadow:
-                  memoriesView === 'scrapbook'
-                    ? '0 2px 6px rgba(74, 59, 48, 0.1)'
-                    : 'none',
-                transition: 'background-color 150ms ease, color 150ms ease'
-              }}
-            >
-              Scrapbook
+              ← Back
             </button>
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={openSettings}
+            aria-label="Open settings"
+            title="Settings"
+            style={{
+              position: 'absolute',
+              top: 2,
+              right: 0,
+              zIndex: 20,
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
+              border: '1px solid #e6dfd3',
+              backgroundColor: 'rgba(255, 250, 245, 0.92)',
+              color: '#4a3b30',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(74, 59, 48, 0.08)'
+            }}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        )}
 
-          {memoriesView === 'timeline' ? (
-            <MemoriesScreen
-              moods={moods}
-              refreshTick={refreshTick}
-              onSelectDate={(selected) => {
-                setDateKey(selected);
-                setTab('today');
-              }}
-            />
-          ) : (
-            <RecapScreen
-              moods={moods}
-              refreshTick={refreshTick}
-              onSelectDate={(selected) => {
-                setDateKey(selected);
-                setTab('today');
-              }}
-            />
-          )}
-        </div>
-      )}
+        {tab === 'today' && (
+          <TodayScreen
+            dateKey={dateKey}
+            moods={moods}
+            onDateChange={setDateKey}
+            onSaved={() => setRefreshTick((t) => t + 1)}
+          />
+        )}
 
-      {tab === 'settings' && (
-        <SettingsScreen moods={moods} onMoodsChanged={loadMoods} />
-      )}
+        {tab === 'garden' && (
+          <GardenScreen
+            moods={moods}
+            refreshTick={refreshTick}
+            onSelectDate={(selected) => {
+              setDateKey(selected);
+              setTab('today');
+            }}
+          />
+        )}
+
+        {tab === 'memories' && (
+          <div>
+            {/* Timeline | Scrapbook segmented toggle */}
+            <div
+              role="tablist"
+              aria-label="Memories view"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 4,
+                padding: 4,
+                marginBottom: 14,
+                marginRight: 44,
+                borderRadius: 999,
+                backgroundColor: 'rgba(232, 223, 210, 0.7)',
+                border: '1px solid #e2d8ca'
+              }}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={memoriesView === 'timeline'}
+                onClick={() => setMemoriesView('timeline')}
+                style={{
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '7px 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  backgroundColor:
+                    memoriesView === 'timeline' ? '#fffaf5' : 'transparent',
+                  color: memoriesView === 'timeline' ? '#4a3b30' : '#7a6a5c',
+                  boxShadow:
+                    memoriesView === 'timeline'
+                      ? '0 2px 6px rgba(74, 59, 48, 0.1)'
+                      : 'none',
+                  transition: 'background-color 150ms ease, color 150ms ease'
+                }}
+              >
+                Timeline
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={memoriesView === 'scrapbook'}
+                onClick={() => setMemoriesView('scrapbook')}
+                style={{
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '7px 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  backgroundColor:
+                    memoriesView === 'scrapbook' ? '#fffaf5' : 'transparent',
+                  color: memoriesView === 'scrapbook' ? '#4a3b30' : '#7a6a5c',
+                  boxShadow:
+                    memoriesView === 'scrapbook'
+                      ? '0 2px 6px rgba(74, 59, 48, 0.1)'
+                      : 'none',
+                  transition: 'background-color 150ms ease, color 150ms ease'
+                }}
+              >
+                Scrapbook
+              </button>
+            </div>
+
+            {memoriesView === 'timeline' ? (
+              <MemoriesScreen
+                moods={moods}
+                refreshTick={refreshTick}
+                onSelectDate={(selected) => {
+                  setDateKey(selected);
+                  setTab('today');
+                }}
+              />
+            ) : (
+              <RecapScreen
+                moods={moods}
+                refreshTick={refreshTick}
+                onSelectDate={(selected) => {
+                  setDateKey(selected);
+                  setTab('today');
+                }}
+              />
+            )}
+          </div>
+        )}
+
+        {tab === 'settings' && (
+          <SettingsScreen moods={moods} onMoodsChanged={loadMoods} />
+        )}
+      </div>
 
       <nav
         className="bottom-nav"
