@@ -23,6 +23,15 @@ interface RecapScreenProps {
   onSelectDate: (dateKey: string) => void;
 }
 
+const scrapbookCardStyle: React.CSSProperties = {
+  backgroundColor: '#fffdf7',
+  border: '1px solid #e6dfd3',
+  borderRadius: 12,
+  padding: '14px 10px 12px',
+  boxShadow: '0 4px 14px rgba(74, 59, 48, 0.06)',
+  marginBottom: 14
+};
+
 const stampFrameStyle: React.CSSProperties = {
   background: '#fffdf8',
   padding: 3,
@@ -122,6 +131,27 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
     return cells;
   }, [currentYear, currentMonth, entryMap]);
 
+  const customDays = useMemo(() => {
+    if (!customStart || !customEnd || customStart > customEnd) return [];
+    const list: { dateKey: string; label: string; entry?: DiaryEntry }[] = [];
+    const [sy, sm, sd] = customStart.split('-').map(Number);
+    const [ey, em, ed] = customEnd.split('-').map(Number);
+    const cursor = new Date(sy, sm - 1, sd);
+    const end = new Date(ey, em - 1, ed);
+    let guard = 0;
+    while (cursor <= end && guard < 366) {
+      const key = formatDateKey(cursor);
+      list.push({
+        dateKey: key,
+        label: `${cursor.getDate()} ${MONTH_LABELS[cursor.getMonth()]}`,
+        entry: entryMap.get(key)
+      });
+      cursor.setDate(cursor.getDate() + 1);
+      guard++;
+    }
+    return list;
+  }, [customStart, customEnd, entryMap]);
+
   const moodCounts = useMemo(() => {
     const counts = new Map<string, number>();
     filteredEntries.forEach((e) => {
@@ -165,12 +195,12 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
     ctx.textAlign = 'center';
     ctx.fillText(
       range === 'year'
-        ? `Your ${currentYear} in bloom`
+        ? `${currentYear} scrapbook`
         : range === 'month'
           ? `${MONTH_LABELS[currentMonth]} scrapbook`
           : range === 'week'
             ? 'Your week in stamps'
-            : 'Petal Days recap',
+            : 'Custom scrapbook',
       canvas.width / 2,
       96
     );
@@ -269,12 +299,12 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
     <section>
       <h1 className="heading">
         {range === 'year'
-          ? 'Your year in bloom'
+          ? `${currentYear} scrapbook`
           : range === 'month'
             ? `${MONTH_LABELS[currentMonth]} scrapbook`
             : range === 'week'
               ? 'Your week in stamps'
-              : 'Your garden recap'}
+              : 'Custom scrapbook'}
       </h1>
       <p className="subtitle">
         {range === 'year'
@@ -317,16 +347,7 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
       )}
 
       {range === 'month' ? (
-        <div
-          style={{
-            backgroundColor: '#fffdf7',
-            border: '1px solid #e6dfd3',
-            borderRadius: 12,
-            padding: '14px 10px 12px',
-            boxShadow: '0 4px 14px rgba(74, 59, 48, 0.06)',
-            marginBottom: 14
-          }}
-        >
+        <div style={scrapbookCardStyle}>
           <div
             style={{
               display: 'flex',
@@ -479,16 +500,7 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
           </div>
         </div>
       ) : range === 'week' ? (
-        <div
-          style={{
-            backgroundColor: '#fffdf7',
-            border: '1px solid #e6dfd3',
-            borderRadius: 12,
-            padding: '14px 10px',
-            boxShadow: '0 4px 14px rgba(74, 59, 48, 0.06)',
-            marginBottom: 14
-          }}
-        >
+        <div style={scrapbookCardStyle}>
           <div
             style={{
               display: 'grid',
@@ -575,60 +587,272 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
           </div>
         </div>
       ) : range === 'year' ? (
-        <div className="mini-gardens-grid">
-          {MONTH_LABELS.map((label, idx) => {
-            const list = monthEntries[idx].slice(0, 6);
-            return (
-              <div className="mini-garden-wrap" key={label}>
-                <div className="mini-garden-card">
-                  <div className="mini-garden-flowers">
-                    {list.length > 0 ? (
-                      list.map((entry) => {
+        <div style={scrapbookCardStyle}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              padding: '0 4px 8px',
+              borderBottom: '1px solid #ece5d9',
+              marginBottom: 10
+            }}
+          >
+            <span
+              style={{
+                fontFamily: 'Georgia, serif',
+                fontStyle: 'italic',
+                fontSize: 22,
+                color: '#4a3b30',
+                letterSpacing: 1
+              }}
+            >
+              {currentYear}
+            </span>
+            <span
+              style={{
+                fontFamily: 'Georgia, serif',
+                fontSize: 12,
+                color: '#8f8172'
+              }}
+            >
+              {filteredEntries.length} stamps
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: 10
+            }}
+          >
+            {MONTH_LABELS.map((label, idx) => {
+              const list = monthEntries[idx];
+              return (
+                <div
+                  key={label}
+                  style={{
+                    border: '1px solid #efe9de',
+                    borderRadius: 6,
+                    padding: '6px 6px 8px',
+                    backgroundColor: 'rgba(255, 253, 248, 0.7)'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'baseline',
+                      justifyContent: 'space-between',
+                      marginBottom: 6
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: 'Georgia, serif',
+                        fontStyle: 'italic',
+                        fontSize: 11,
+                        color: '#4a3b30'
+                      }}
+                    >
+                      {label}
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: 'Georgia, serif',
+                        fontSize: 9,
+                        color: '#9e9081'
+                      }}
+                    >
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                  </div>
+
+                  {list.length > 0 ? (
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(3, 1fr)',
+                        gap: 3
+                      }}
+                    >
+                      {list.slice(0, 6).map((entry) => {
                         const mood =
                           moods.find((m) => m.id === entry.moodId) ?? DEFAULT_DAISY_MOOD;
                         return (
-                          <div key={entry.date} className="mini-garden-stem">
-                            <Flower
-                              type={mood.flower}
-                              color={mood.color}
-                              size={18}
-                              withStem
-                              stemHeight={14}
+                          <button
+                            key={entry.date}
+                            type="button"
+                            onClick={() => onSelectDate(entry.date)}
+                            title={entry.caption || entry.date}
+                            style={{
+                              ...stampFrameStyle,
+                              padding: 1.5,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <img
+                              src={entry.photoPath}
+                              alt={entry.caption || entry.date}
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block'
+                              }}
                             />
-                          </div>
+                            <span
+                              style={{
+                                position: 'absolute',
+                                right: 1,
+                                bottom: 1,
+                                width: 6,
+                                height: 6,
+                                borderRadius: '50%',
+                                backgroundColor: mood.color,
+                                border: '1px solid #fffdf8'
+                              }}
+                            />
+                          </button>
                         );
-                      })
-                    ) : (
-                      <div className="mini-empty-soil" />
-                    )}
-                  </div>
+                      })}
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        aspectRatio: '3 / 2',
+                        border: '1px dashed #dfd7c9',
+                        borderRadius: 2,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontFamily: 'Georgia, serif',
+                        fontSize: 9,
+                        color: '#c0b5a6'
+                      }}
+                    >
+                      ·
+                    </div>
+                  )}
                 </div>
-                <span className="mini-garden-label">{label}</span>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       ) : (
-        <div className="settings-card">
-          <h2 className="card-title">Flowers grown</h2>
-          {filteredEntries.length === 0 ? (
-            <p className="subtitle" style={{ margin: 0 }}>
-              No flowers in this range yet. Those days are still waiting for you.
+        <div style={scrapbookCardStyle}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              padding: '0 4px 8px',
+              borderBottom: '1px solid #ece5d9',
+              marginBottom: 8
+            }}
+          >
+            <span
+              style={{
+                fontFamily: 'Georgia, serif',
+                fontStyle: 'italic',
+                fontSize: 16,
+                color: '#4a3b30'
+              }}
+            >
+              {customStart} — {customEnd}
+            </span>
+            <span
+              style={{
+                fontFamily: 'Georgia, serif',
+                fontSize: 12,
+                color: '#8f8172'
+              }}
+            >
+              {filteredEntries.length} stamps
+            </span>
+          </div>
+
+          {customDays.length === 0 ? (
+            <p className="subtitle" style={{ margin: '8px 4px', fontFamily: 'Georgia, serif' }}>
+              Pick a valid start and end date to view your stamps.
             </p>
           ) : (
-            <div className="recap-flower-row">
-              {filteredEntries.map((entry) => {
-                const mood =
-                  moods.find((m) => m.id === entry.moodId) ?? DEFAULT_DAISY_MOOD;
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(7, 1fr)',
+                borderTop: '1px solid #efe9de',
+                borderLeft: '1px solid #efe9de'
+              }}
+            >
+              {customDays.map((day) => {
+                const entry = day.entry;
+                const mood = entry
+                  ? moods.find((m) => m.id === entry.moodId) ?? DEFAULT_DAISY_MOOD
+                  : null;
+
                 return (
                   <button
-                    key={entry.date}
+                    key={day.dateKey}
                     type="button"
-                    className="recap-flower-btn"
-                    onClick={() => onSelectDate(entry.date)}
-                    title={entry.date}
+                    onClick={() => onSelectDate(day.dateKey)}
+                    title={entry?.caption || day.dateKey}
+                    style={{
+                      aspectRatio: '1 / 1.08',
+                      border: 'none',
+                      borderRight: '1px solid #efe9de',
+                      borderBottom: '1px solid #efe9de',
+                      background: 'transparent',
+                      padding: 3,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'flex-start',
+                      position: 'relative'
+                    }}
                   >
-                    <Flower type={mood.flower} color={mood.color} size={32} />
+                    {entry ? (
+                      <div style={stampFrameStyle}>
+                        <img
+                          src={entry.photoPath}
+                          alt={entry.caption || day.dateKey}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block'
+                          }}
+                        />
+                        {mood && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              right: 1,
+                              bottom: 1,
+                              width: 10,
+                              height: 10,
+                              borderRadius: '50%',
+                              backgroundColor: mood.color,
+                              border: '1.5px solid #fffdf8',
+                              boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
+                            }}
+                          />
+                        )}
+                      </div>
+                    ) : (
+                      <span
+                        style={{
+                          fontFamily: 'Georgia, serif',
+                          fontSize: 9,
+                          color: '#b0a596',
+                          alignSelf: 'flex-start',
+                          padding: '1px 2px'
+                        }}
+                      >
+                        {day.label}
+                      </span>
+                    )}
                   </button>
                 );
               })}
